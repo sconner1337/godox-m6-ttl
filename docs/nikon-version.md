@@ -5,7 +5,9 @@
 
 > **Nobody has ever run this on a real flash.** It has only passed tests in an emulator. It could misfire, or damage your flash or camera.
 
-**What it is:** the same modes and screens as the Leica version, but for the iT30Pro N with Godox firmware V1.02.
+**What it is:** for people who own the Nikon version of the flash (iT30Pro N, Godox firmware V1.02) and want to use it on a Leica M6 TTL or Minolta CLE. It has the same modes and screens as the Leica version.
+
+**What it isn't:** film TTL for Nikon cameras. It doesn't add TTL or D-TTL for older Nikons.
 
 **Why Nikon:** besides Leica's, it is the only foot whose pins should reach the right contacts on both cameras. On the CLE it is a close call.
 

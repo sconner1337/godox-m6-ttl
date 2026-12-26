@@ -6,9 +6,13 @@
 
 <img src="docs/img/godox-on-m6ttl.jpg" alt="A Godox iT30Pro on a Leica M6 TTL. The screen shows M6 in red, ISO 100, compensation 0 and four distances." width="100%">
 
-The Leica M6 TTL and the Minolta CLE measure flash on the film. While the shutter is open, the camera watches how much light lands on the film. When there is enough, it switches the flash off. You pick an aperture and shoot.
+## What is it?
 
-New flashes don't support this. For the M6 TTL, the last one that did was the Leica SF 58 from 2009. I changed the firmware of a small Godox iT30Pro, and now it works with both cameras.
+New firmware for a small flash, the **Godox iT30Pro L** (the version for Leica). With it, the flash does real film TTL on two film cameras: the **Leica M6 TTL** and the **Minolta CLE**.
+
+These cameras measure the flash on the film while the shutter is open, and switch it off when there is enough light. New flashes don't support this any more. For the M6 TTL, the last one that did was the Leica SF 58 from 2009.
+
+You install it over USB with Godox's own update program. You don't have to open the flash, and you can go back to Godox's firmware at any time.
 
 ## What you get
 
@@ -43,7 +47,7 @@ These are four frames of the same scene, shot with the M6 TTL. I only changed th
 
 A Godox **iT30Pro L**, the version for Leica. It fits both cameras.
 
-There is also a **highly experimental** version for the iT30Pro N, the one for Nikon. Nobody has tried it on a real flash yet. [Read this first](docs/nikon-version.md). The other versions (C, F, O, S) are not supported.
+Only have the Nikon version of the flash (iT30Pro N)? There is a **highly experimental** firmware to use it on the M6 TTL and the CLE. It does **not** add film TTL for Nikon cameras. Nobody has tried it on a real flash yet. [Read this first](docs/nikon-version.md). The other versions (C, F, O, S) are not supported.
 
 ## Install it
 
@@ -73,8 +77,8 @@ You don't need any of this to use the flash.
 
 ## Help wanted
 
-- Have an **iT30Pro N**? [Try the Nikon version](docs/nikon-version.md).
-- Have a **Leica M7**? It probably works the same way, but nobody has tried.
+- Have an **iT30Pro N** and an M6 TTL or CLE? [Try the Nikon version](docs/nikon-version.md).
+- Have a **Leica M7**? It isn't supported yet. If you also have the flash, open an issue.
 
 [Open an issue](https://github.com/sconner1337/godox-m6-ttl/issues) and tell me how it went.
 
