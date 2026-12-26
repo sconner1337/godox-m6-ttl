@@ -1,0 +1,300 @@
+@ Main chip (Cortex-M4, 168 or 56 MHz). TTL firing path 0x0800F7D4: stock burns 26 us. If the shot came over the shoe and the hot-shoe chip
+@ says "M6 TTL in TTL mode" with M6 picked, or "silent camera in TTL mode" with CLE picked: burn until its line (PA10) goes high, full power at most. In every other case: stock.
+.syntax unified
+.cpu cortex-m4
+.thumb
+.global prep, early, burst, heat
+.equ MAXUS, 2990                @ longest burst, normal head (stock full power: 3000)
+.equ MAXWIDE, 495               @ the same with the wide panel / diffuser in place (stock full power there: 500)
+film:                           @ r0 = 1 only for a shot that came in over the shoe contact, flash in TTL, M6 TTL flag from the hot-shoe chip. Changes r0, r1
+    ldr r0, =0x2000060d         @ set by the shoe handler 0x08010448 alone, around its shot (radio receiver mode clears it first)
+    ldrb r0, [r0]
+    cmp r0, #1
+    bne 1f
+    ldr r0, =0x20000584         @ flash mode
+    ldrb r0, [r0]
+    tst r0, #3
+    bne 1f
+    ldr r0, =PICKED             @ the user has picked the M6 mode on the flash
+    ldr r0, [r0]
+    ldr r1, =M6WORD
+    cmp r0, r1
+    beq 2f
+    ldr r1, =CLEWORD            @ or the CLE mode
+    cmp r0, r1
+    bne 1f
+    movs r1, #0xc1              @ the flag that goes with it
+    b 3f
+2:  movs r1, #0xa5
+3:
+    ldr r0, =0x200003d8         @ no wireless
+    ldrb r0, [r0]
+    cbnz r0, 1f
+    ldr r0, =0x20000e8b         @ film flag from the hot-shoe chip
+    ldrb r0, [r0]
+    cmp r0, r1
+    bne 1f
+    movs r0, #1
+    bx lr
+1:  movs r0, #0
+    bx lr
+
+prep:                           @ at 0x0800F7DA: replaces bic r1,r1,#8. r4 = 0 = "nothing burnt" for the path that skips the burst (radio master)
+    bic r1, r1, #8
+    movs r4, #0
+    bx lr
+
+early:                          @ at 0x0800F7F8: stock 8 us pause before the tube. If the camera has already said stop by then, do not light the tube at all
+    push {r5, lr}
+    ldr r1, =0x080279fd
+    blx r1
+    bl film
+    cbnz r0, 3f
+    ldr r0, =0x2000060d         @ not a film shot: stock. But a shot from the shoe while the lock of a film burst is still on stays dark, also when M6
+    ldrb r0, [r0]               @ has just been switched off
+    cmp r0, #1
+    bne 1f
+    bl locked
+    cbz r0, 1f
+    b 2f
+3:  ldr r1, =0x40020000
+    ldr r1, [r1, #0x10]
+    tst r1, #0x400
+    bne 2f
+    bl locked                   @ still locked from the last film burst: no second one, whatever "ready" says
+    cbz r0, 1f
+2:  pop {r5, lr}
+    ldr r1, =0x0800f80f         @ as if the burst had been switched off: r4 = 0 = nothing burnt
+    bx r1
+1:  pop {r5, pc}
+
+burst:                          @ at 0x0800F804. Tube is already on (PA1). r0 = 26, r4 = GPIOA. Returns with the tube off, r0 = us burnt, 0 = stock burst
+    mov r12, lr
+    bl film
+    mov lr, r12
+    cbz r0, plain               @ test button, radio, slave, sync socket, any other camera, or a bare contact: stock
+    movw r0, #MAXUS
+    ldr r1, =0x20000603         @ wide panel in place?
+    ldrb r1, [r1]
+    cbz r1, 1f
+    movw r0, #MAXWIDE
+1:  mov r12, r0                 @ (r5-r11 belong to the caller)
+    ldr r2, =0x40023804         @ the real clock, read from the clock generator: stock's own note at 0x20000089 changes a moment BEFORE the clock does
+    ldr r2, [r2]
+    ubfx r2, r2, #6, #9
+    cmp r2, #56
+    it ne
+    movne r2, #168
+    muls r0, r2, r0
+    ldr r1, =0xE000E010         @ SysTick, used as in stock 0x08027874
+    movs r3, #0
+    str r3, [r1]                @ stop it before setting it up
+    str r0, [r1, #4]
+    str r3, [r1, #8]
+    movs r3, #5
+    str r3, [r1]
+1:  ldr r3, [r1]
+    tst r3, #0x10000
+    bne 2f
+    ldr r3, [r4, #0x10]
+    tst r3, #0x400
+    beq 1b
+    mov r3, #0x20000
+    str r3, [r4, #0x18]         @ tube off
+    movs r3, #0
+    str r3, [r1]                @ freeze the count, then see whether the time ran out at the same moment
+    ldr r3, [r1]
+    tst r3, #0x10000
+    bne 2f
+    ldr r3, [r1, #8]
+    subs r0, r0, r3
+    udiv r0, r0, r2
+    adds r0, #2                 @ rounded up, and the moment between tube on and the start of the count
+    bx lr
+2:  mov r3, #0x20000
+    str r3, [r4, #0x18]         @ tube off, full burst
+    mov r0, r12
+    bx lr
+plain:
+    movs r0, #26
+    push {r4, lr}
+    ldr r1, =0x08027875
+    blx r1
+    mov r3, #0x20000
+    str r3, [r4, #0x18]
+    movs r0, #0
+    pop {r4, pc}
+
+heat:                           @ at 0x0800F81C. r0 = us burnt. 0: stock 100 us pause. Else as the manual path: 3000 us pause, then count the heat
+    cbnz r0, 1f
+    movs r0, #100
+    ldr r1, =0x080279fd
+    bx r1
+1:  push {r4, r5, r6, lr}
+    adr r1, steps               @ power step for the heat counter, always rounded up (stock tables 0x0805075C, one per head position)
+    ldr r2, =0x20000603
+    ldrb r2, [r2]
+    cbz r2, 3f
+    adds r1, #12
+3:  movs r4, #100
+4:  ldrh r2, [r1], #2
+    cmp r0, r2
+    bhi 2f
+    subs r4, #10
+    cmp r4, #50
+    bhi 4b
+2:  movw r0, #3000
+    ldr r1, =0x080279fd
+    blx r1
+    ldr r1, =0x200005cf         @ not a high-speed-sync burst
+    movs r0, #0
+    strb r0, [r1]
+    ldr r1, =0x20000509         @ as the manual path (0x0801618C): 0 after a burst of 1/2 power or more, else 1 (stock TTL path: always 1)
+    cmp r4, #90
+    it lo
+    movlo r0, #1
+    strb r0, [r1]
+    ldr r5, =0x2000060c         @ TTL power the counter reads
+    ldrb r6, [r5]
+    strb r4, [r5]
+    ldr r1, =0x08013e11
+    blx r1
+    strb r6, [r5]
+    ldr r1, =LOCK               @ not ready again until the capacitor has been measured afresh (and the X contact has opened): 12 rounds of 5 ms.
+    ldr r0, =LOCKED+12          @ Stock would keep "ready" on an old measurement. The measurements and the charger are left alone
+    str r0, [r1]
+    ldr r1, =0x200005cc
+    movs r0, #0
+    strb r0, [r1]
+    pop {r4, r5, r6, pc}
+.align 2
+steps: .hword 312, 156, 92, 65, 46, 0   @ normal head: 1/2, 1/4, 1/8, 1/16, 1/32
+    .hword 201, 113, 76, 54, 39, 0      @ wide panel
+
+.global tick, gate
+.equ LOCK, 0x2001fa00           @ RAM above the stack (0x2001F438), touched by nobody (checked in the emulator). NOT 0x2001FFF0: that is the restart marker of stock. Unknown at power-on, hence the pattern
+.equ LOCKED, 0xf17a5c00
+locked:                         @ r0 = rounds left (1-12), 0 = no lock. Changes r0, r1
+    ldr r0, =LOCK
+    ldr r0, [r0]
+    ldr r1, =LOCKED
+    subs r0, r0, r1
+    cmp r0, #12
+    it hi
+    movhi r0, #0
+    bx lr
+
+tick:                           @ at 0x0802D6DC: every 5 ms, right before stock's charge control 0x0801093C: count the lock down
+    push {r4, lr}
+    bl locked
+    cbz r0, 1f
+    ldr r1, =0x200005cc         @ in case this service was just writing "ready" when the shot came
+    movs r2, #0
+    strb r2, [r1]
+    ldr r1, =LOCK
+    ldr r2, [r1]
+    subs r2, #1
+    str r2, [r1]
+1:  pop {r4, lr}
+    ldr r0, =0x0801093d
+    bx r0
+
+gate:                           @ at 0x0800DAD8, the only place where stock turns "ready" on after charging. Locked: leave by stock's own "not now" exit
+    push {r4, lr}
+    bl locked
+    cbz r0, 1f
+    ldr r4, =0x2000060f
+    ldr r1, =0x0800db53
+    bx r1
+1:  ldr r0, =0x200005cd         @ the instruction this jump replaced
+    ldr r1, =0x0800dadd
+    bx r1
+.ltorg
+
+
+.equ PICKED, 0x2001fc00         @ our RAM above the stack, see look.c (struct own, first word)
+.equ M6WORD, 0x364d5f4e         @ M6 mode picked; anything else = not
+.equ CLEWORD, 0x454c435f        @ CLE mode picked
+.global cycle, screen, load, pack, button, defaults
+cycle:                          @ at 0x0800EFD8, the panel's mode button in TTL: r0 = mode byte, r1 = wireless, r2 = its address. Stock goes to M. TTL > M6 > CLE > M
+    push {r0, r1, r2, lr}
+    mov r0, r1
+    ldr r3, =c_cycle
+    blx r3
+    mov r3, r0
+    pop {r0, r1, r2, lr}
+    cbnz r3, 1f
+    and r0, r0, #0xf8           @ the instruction this call replaced
+    bx lr
+1:  ldr r3, =0x0800efeb         @ stay in TTL: on to what stock does after a change
+    bx r3
+
+screen:                         @ at 0x08044A0C, every pass of the screen update: the stock distance band first (stock skips it in Multi), then ours
+    push {r4, lr}
+    ldr r1, =0x20000584
+    ldrb r1, [r1]
+    and r1, r1, #3
+    cmp r1, #2
+    beq 1f
+    ldr r1, =0x0800e8b9
+    blx r1
+1:  mov r4, r0
+    ldr r1, =c_screen
+    blx r1
+    mov r0, r4
+    pop {r4, pc}
+
+button:                         @ at 0x0802C054: stock writes "TTL", "M" or "Multi" on the panel's mode button; then ours
+    push {r4, lr}
+    ldr r2, =0x0803b3ad
+    blx r2
+    ldr r1, =c_button
+    blx r1
+    pop {r4, pc}
+
+load:                           @ at 0x080190DC: settings record -> variables, then our two values
+    push {r4, lr}
+    ldr r1, =0x080310e5
+    blx r1
+    ldr r1, =c_load
+    blx r1
+    pop {r4, pc}
+
+defaults:                       @ at 0x0801912E (no saved settings) and 0x0800C8C6 (factory reset): stock's defaults, then ours, before they are saved
+    push {r4, lr}
+    ldr r1, =0x0800e70d
+    blx r1
+    ldr r1, =c_defaults
+    blx r1
+    pop {r4, pc}
+
+pack:                           @ at 0x0801D4CA and 0x08016BC4: variables -> record, then ours
+    push {r4, lr}
+    mov r4, r0
+    ldr r1, =0x0800dded
+    blx r1
+    mov r0, r4
+    ldr r1, =c_pack
+    blx r1
+    pop {r4, pc}
+.ltorg
+
+@ ---- added for the Leica look
+.global touch, up, down
+touch:                          @ in place of LVGL's read of the finger (pointer at 0x08040B80): r0 = driver, r1 = where the answer goes
+    push {r4, lr}
+    mov r4, r1
+    ldr r2, =0x0804f849
+    blx r2
+    mov r0, r4
+    ldr r1, =c_touch
+    blx r1
+    pop {r4, pc}
+up:                             @ at 0x0800DD2A and 0x0800DD34, the wheel's two handlers. r0 = clicks
+    movs r1, #1
+    b 1f
+down:
+    movs r1, #0
+1:  ldr r2, =c_wheel
+    bx r2
+.ltorg

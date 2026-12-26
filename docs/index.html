@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Film TTL for the Godox iT30Pro</title>
+<meta name="description" content="Make the film-TTL firmware for the Godox iT30Pro L (Leica M6 TTL, Minolta CLE) from Godox's own file, then install it with Godox's G3 updater.">
+<style>
+  @font-face{font-family:Blinker;font-weight:400;src:url(fonts/Blinker-Regular.ttf);font-display:swap}
+  @font-face{font-family:Blinker;font-weight:600;src:url(fonts/Blinker-SemiBold.ttf);font-display:swap}
+  :root{color-scheme:light;--wall:#343c41;--paper:#f3f5f4;--ink:#15181a;--soft:#525b61;--glass:#000;--bar:#212830;--grey:#a3a6b0;--red:#ff3a2a;--deepred:#b9190c;--box:#ffd640;--line:#cdd4d6}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);font:400 20px/1.45 Blinker,"Segoe UI",sans-serif}
+  h1,h2,p,ol{margin:0}
+  a{color:inherit;text-underline-offset:3px}
+  .in{max-width:1080px;margin:0 auto;padding:0 24px}
+  :focus-visible{outline:3px solid var(--red);outline-offset:3px;border-radius:4px}
+
+  /* the dim room */
+  .room{position:relative;overflow:hidden;color:#fff;background:radial-gradient(circle at 74% 34%,#4a545a,var(--wall) 50%,#1f2427)}
+  .light{position:absolute;inset:0;opacity:0;pointer-events:none;background:radial-gradient(circle at 72% 22%,#fff 0,rgba(255,253,244,.94) 34%,rgba(233,238,240,.25) 100%)}
+  .room .in{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,460px);gap:48px;align-items:center;padding-top:72px;padding-bottom:72px}
+  h1{position:relative;font-size:clamp(84px,13vw,158px);font-weight:600;line-height:.86;letter-spacing:-.01em;color:#8b989f}
+  h1 span{position:absolute;inset:0;color:#fffdf6;text-shadow:0 0 34px rgba(255,243,207,.75);opacity:0}
+  h1 span.on{opacity:1}
+  .pitch{font-size:23px;line-height:1.4;margin:22px 0 30px;max-width:24em;color:#e6ebed}
+  .go{display:inline-block;background:#fff;color:var(--ink);font-weight:600;font-size:21px;text-decoration:none;padding:14px 24px;border-radius:30px}
+  .flash{position:relative;padding-top:28px;filter:drop-shadow(0 2px 0 #0b0c0d)}
+  .body{display:grid;grid-template-columns:minmax(0,1fr) 78px;gap:16px;align-items:center;padding:56px 18px 22px 22px;border-radius:30px;background:linear-gradient(#54585b,#3b3f42 38px,#0d0e0f 38px,#25282a 40px,#1a1c1e);clip-path:polygon(4% 0,96% 0,100% 38px,100% 100%,0 100%,0 38px)}
+  .glass{background:#060707;border-radius:14px;padding:9px}
+  .glass svg{display:block;width:100%;height:auto;font-family:Blinker,sans-serif}
+  .keys{display:grid;gap:18px;justify-items:center}
+  .key{font:600 16px/1 Blinker,sans-serif;color:#eef2f3;background:#2c3032;border:3px solid #0b0c0d;border-radius:14px;width:78px;min-height:48px;padding:0;cursor:pointer}
+  .key:hover{background:#3a3f42}
+  .key.fire{background:#3fbf6b;color:#04240f}
+  .key.fire:hover{background:#55d380}
+  .key:disabled{opacity:.6;cursor:default}
+  .wheel{position:absolute;top:0;right:8%;width:46%;height:30px;margin:0;appearance:none;-webkit-appearance:none;border-radius:6px;cursor:ew-resize;background:repeating-linear-gradient(90deg,rgba(0,0,0,.5) 0 2px,transparent 2px 6px),linear-gradient(90deg,#101112,#5a5f62 32%,#2b2e30 58%,#0c0d0e)}
+  .wheel::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:30px;border-radius:3px;background:var(--red)}
+  .wheel::-moz-range-thumb{width:12px;height:30px;border:0;border-radius:3px;background:var(--red)}
+  .wheel:disabled{opacity:.6;cursor:default}
+  .foot{width:36%;height:26px;margin:0 auto;border-radius:0 0 6px 6px;background:linear-gradient(#0f1011 9px,#26292b 9px 20px,#8f979b 20px)}
+  .say{min-height:3em;margin-top:18px;font-size:19px;color:#e6ebed}
+
+  /* the bright part */
+  .warn{background:var(--box)}
+  .warn .in{padding-top:26px;padding-bottom:26px}
+  .warn p{max-width:46em}
+  .step{display:grid;grid-template-columns:110px minmax(0,1fr);padding:52px 0;border-top:1px solid var(--line)}
+  .step:first-child{border-top:0}
+  .n{font-size:92px;font-weight:600;line-height:.8}
+  .step h2{font-size:34px;line-height:1.1;font-weight:600;margin-bottom:10px}
+  .step p{max-width:36em;margin-bottom:18px}
+  .step ol{padding-left:1.2em;max-width:36em;margin-bottom:18px}
+  .step li{margin-bottom:8px}
+  .soft{color:var(--soft)}
+  .row{display:flex;flex-wrap:wrap;gap:12px}
+  .btn{display:inline-block;font:600 20px/1.2 Blinker,"Segoe UI",sans-serif;padding:14px 22px;border-radius:30px;border:2px solid var(--ink);background:var(--ink);color:var(--paper);text-decoration:none;cursor:pointer}
+  .btn.second{background:transparent;color:var(--ink)}
+  .btn:disabled{opacity:.4;cursor:not-allowed}
+  .drop{display:block;width:100%;background:#000;color:#fff;border:0;border-radius:24px;padding:54px 20px;font:400 21px/1.4 Blinker,"Segoe UI",sans-serif;text-align:center;cursor:pointer}
+  .drop b{display:block;font-size:34px;font-weight:600;line-height:1.15}
+  .drop span{color:var(--grey)}
+  .drop.over{box-shadow:0 0 0 6px var(--red)}
+  #out{margin-top:22px}
+  #out:empty{display:none}
+  .bad{color:var(--deepred);font-weight:600}
+  .good{color:#17692f;font-weight:600}
+  code{font:16px ui-monospace,Consolas,Menlo,monospace;overflow-wrap:anywhere}
+  label{display:flex;gap:12px;align-items:flex-start;margin:0 0 18px;max-width:36em}
+  input[type=checkbox]{width:24px;height:24px;flex:none;margin:2px 0 0;accent-color:var(--ink)}
+  footer{background:var(--ink);color:#dfe4e6}
+  footer .in{padding-top:36px;padding-bottom:44px;display:grid;gap:10px}
+  @media (max-width:860px){
+    .room .in{grid-template-columns:minmax(0,1fr);gap:52px;padding-top:48px;padding-bottom:48px}
+    .step{grid-template-columns:minmax(0,1fr);gap:22px;padding:40px 0}
+    .n{font-size:72px}
+    .body{grid-template-columns:minmax(0,1fr) 62px;gap:11px;padding:50px 13px 16px 14px}
+    .key{width:62px}
+  }
+</style>
+</head>
+<body>
+<header class="room" id="room">
+  <div class="light" id="light"></div>
+  <div class="in">
+    <div>
+      <h1 aria-label="Film TTL">Film<br>TTL<span id="lit" aria-hidden="true">Film<br>TTL</span></h1>
+      <p class="pitch">The Leica M6 TTL and the Minolta CLE measure flash on the film and switch it off when there is enough light. With this firmware, the Godox iT30Pro L works with both.</p>
+      <a class="go" href="#install">Get the firmware</a>
+    </div>
+    <div>
+      <div class="flash" role="group" aria-label="Try the flash's new screens">
+        <input class="wheel" id="wheel" type="range" aria-label="Wheel">
+        <div class="body">
+          <div class="glass"><svg id="screen" viewBox="0 0 320 172" role="img"></svg></div>
+          <div class="keys">
+            <button class="key" id="mode">Mode</button>
+            <button class="key fire" id="fire">Fire</button>
+          </div>
+        </div>
+        <div class="foot"></div>
+      </div>
+      <p class="say" id="say" aria-live="polite"></p>
+    </div>
+  </div>
+</header>
+
+<div class="warn"><div class="in"><p><b>Before you start.</b> This is unofficial and at your own risk, and it may void your warranty. A flash holds about 300 volts, so never open it. Read the <a id="l-safety">safety page</a> first.</p></div></div>
+
+<main class="in" id="install">
+  <section class="step"><div class="n" aria-hidden="true">1</div><div>
+    <h2>Download Godox's own firmware</h2>
+    <p>Pick the letter after "iT30Pro" on your flash. For the M6 TTL and the CLE you need <b>L</b>. C, F, O and S are not supported.</p>
+    <div class="row">
+      <a class="btn" href="https://www.godox.com/Downloads/Godox_iT30proL_V1.01.zip">iT30Pro L (Leica)</a>
+      <a class="btn second" href="https://www.godox.com/Downloads/Godox_Firmware_iT30ProN_V1.02.zip">iT30Pro N (Nikon), highly experimental</a>
+    </div>
+  </div></section>
+
+  <section class="step"><div class="n" aria-hidden="true">2</div><div>
+    <h2>Drop it here</h2>
+    <p>You get the new firmware file back. Nothing is uploaded, it all happens on your computer. If your browser already unzipped the download, drop the <code>.bin</code> file.</p>
+    <input type="file" id="file" accept=".zip,.bin" hidden>
+    <button class="drop" id="drop"><b>Drop Godox's file</b><span>or click to choose it</span></button>
+    <div id="out" aria-live="polite"></div>
+  </div></section>
+
+  <section class="step"><div class="n" aria-hidden="true">3</div><div>
+    <h2>Put it on the flash</h2>
+    <ol>
+      <li>Get G3 (Windows or macOS) from <a href="https://www.godox.com/firmware-launcher-installers/">Godox's download page</a> and open it.</li>
+      <li>Switch the flash off. Hold <b>MENU</b> and plug it into the computer, with a USB cable that carries data. It shows "Upgrade".</li>
+      <li>In G3 press <b>Local File</b> and choose the file from step 2.</li>
+      <li>Press <b>Update</b>. Leave the cable in until G3 says it worked. Then unplug the flash and switch it on.</li>
+    </ol>
+    <p>Then do the <a id="l-install">first checks</a>, and read <a id="l-using">how to use it</a>.</p>
+    <p class="soft">To go back, unzip Godox's file and install the <code>.bin</code> inside the same way. <a id="l-problems">Problems?</a></p>
+  </div></section>
+</main>
+
+<footer><div class="in">
+  <p><a id="l-repo">Source code, the camera's protocol and all measurements</a></p>
+  <p>Unofficial. Godox, Leica and Minolta have nothing to do with this.</p>
+</div></footer>
+
+<script src="installer/patches.js"></script>
+<script src="installer/make.js"></script>
+<script src="installer/screen.js"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id), host = location.hostname.match(/^([\w-]+)\.github\.io$/);
+const REPO = host ? `https://github.com/${host[1]}/${location.pathname.split('/')[1]}` : null;
+const link = (id, path, local) => { $(id).href = REPO ? REPO + path : local; };
+link('l-repo', '', '../README.md'); link('l-safety', '/blob/main/docs/safety.md', 'safety.md'); link('l-install', '/blob/main/docs/install.md#first-checks', 'install.md');
+link('l-using', '/blob/main/docs/using-it.md', 'using-it.md'); link('l-problems', '/blob/main/docs/install.md#problems', 'install.md');
+
+async function take(file) {
+  const out = $('out'); out.textContent = 'Working…';
+  const say = (cls, text) => { const p = document.createElement('p'); p.className = cls; p.textContent = text; out.append(p); return p; };
+  try {
+    const r = await look(new Uint8Array(await file.arrayBuffer()));
+    out.textContent = '';
+    if (r.problem) { say('bad', r.problem); return; }
+    const p = r.patch, done = applyPatch(r.bytes, p), name = p.name + '_film-ttl.bin', b = document.createElement('button');
+    b.className = 'btn'; b.textContent = 'Save ' + name;
+    b.onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([done], { type: 'application/octet-stream' })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000); };
+    say('good', `The firmware for the ${p.model} is ready, and it is exactly the published build.`);
+    if (p.status.startsWith('UNTESTED')) {
+      say('bad', 'Highly experimental: nobody has ever run this version on a real flash. It has only passed tests in an emulator.');
+      const l = document.createElement('label'), c = document.createElement('input'); c.type = 'checkbox'; b.disabled = true;
+      c.onchange = () => { b.disabled = !c.checked; }; l.append(c, 'I understand that I may be the first to try it, and that it could damage my flash or camera.'); out.append(l);
+    }
+    out.append(b); const m = say('soft', 'MD5 '); m.style.marginTop = '12px'; const k = document.createElement('code'); k.textContent = p.patched_md5; m.append(k);
+  } catch (e) { out.textContent = ''; say('bad', 'It did not work: ' + e.message); }
+}
+$('drop').onclick = () => $('file').click();
+$('file').onchange = () => { if ($('file').files[0]) take($('file').files[0]); $('file').value = ''; };
+for (const n of ['dragenter', 'dragover', 'dragleave', 'drop']) window.addEventListener(n, e => { e.preventDefault(); $('drop').classList.toggle('over', n === 'dragenter' || n === 'dragover'); });
+window.addEventListener('drop', e => { if (e.dataTransfer.files[0]) take(e.dataTransfer.files[0]); });
+</script>
+</body>
+</html>

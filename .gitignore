@@ -1,0 +1,10 @@
+# Godox's firmware, and anything made from it, stays on your own disk
+*.bin
+*.zip
+firmware/stock/
+out/
+__pycache__/
+.venv/
+venv/
+flash.log
+.DS_Store
