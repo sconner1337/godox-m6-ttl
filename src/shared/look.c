@@ -1,5 +1,5 @@
-/* The Leica look for TTL, M6, CLE, M and Multi, touch off on the main screen, and M6 / CLE as modes of their own (TTL > M6 > CLE > M > Multi).
- * Stock's mode number stays 0 (TTL) in M6 and CLE; "picked" is a word of ours. It only decides whether film() in main.s may give a film burst and what
+/* The Leica look for TTL, M6, M7, CLE, M and Multi, touch off on the main screen, and M6 / M7 / CLE as modes of their own (TTL > M6 > M7 > CLE > M > Multi).
+ * Stock's mode number stays 0 (TTL) in M6, M7 and CLE; "picked" is a word of ours. It only decides whether film() in main.s may give a film burst and what
  * the screen says. Godox's own screen keeps running under ours. LVGL v8 by the stock addresses. */
 #include "model.h"
 typedef unsigned char u8; typedef unsigned short u16; typedef unsigned int u32; typedef struct obj obj;
@@ -25,8 +25,8 @@ enum { WHITE = 0xFFFF, GREY = 0xA536, DIM = 0x5AED, RED = 0xF9C5, BAR = 0x2146, 
 #define TITLE OBJ(0x20000718)                                    /* stock's "TTL", "M" ... in the top bar */
 #define WARNING OBJ(0x20001360)                                  /* stock's large symbol in the middle of the main screen, normally hidden */
 #define TILES OBJ(0x200006EC)                                    /* what the panel's six buttons lie on */
-#define FILM_FLAG RAM8(0x20000E8B)                               /* from the hot-shoe chip, flash in TTL: A5 = an M6 TTL has talked, C1 = no camera has sent data since power-on */
-#define SHOE_ISO RAM8(0x20000E8A)                                /* the M6 TTL's film speed: 24 = ISO 100, 4 per stop; 0 = none since power-on */
+#define FILM_FLAG RAM8(0x20000E8B)                               /* from the hot-shoe chip, flash in TTL: A5 = M6 TTL, A7 = Leica M7, C1 = silent camera */
+#define SHOE_ISO RAM8(0x20000E8A)                                /* the M6 TTL / M7's film speed: 24 = ISO 100, 4 per stop; 0 = none since power-on */
 #define COMP RAM8(0x200005AB)                                    /* sixths of a stop, stored backwards: +1.0 on the screen is -6 */
 #define WIRELESS RAM8(0x200003D8)
 #define REACH_ON RAM8(0x200000AB)                                /* Godox's reach for a digital camera: 1 = known, */
@@ -38,7 +38,7 @@ enum { WHITE = 0xFFFF, GREY = 0xA536, DIM = 0x5AED, RED = 0xF9C5, BAR = 0x2146, 
 #define SELECTED RAM8(0x200005A5)
 
 typedef struct {                                                 /* above the stack; random at power-on, set by c_load or c_defaults before the first screen */
-    u32 picked;                                                  /* M6WORD, CLEWORD or neither; main.s reads it at every shot */
+    u32 picked;                                                  /* M6WORD, M7WORD, CLEWORD or neither; main.s reads it at every shot */
     u8 iso, old_iso;                                             /* the film speed in use, the camera's code; kept in the settings */
     u8 up;                                                       /* our screen is shown */
     u8 held;                                                     /* a finger that came down while touch was off has not been lifted yet */
@@ -49,22 +49,27 @@ typedef struct {                                                 /* above the st
 } own_t;
 #define own ((volatile own_t *)0x2001FC00)
 _Static_assert(sizeof(own_t) <= 0x100, "our RAM");
+#ifndef HAS_M7
+#define HAS_M7 1
+#endif
 #define M6WORD 0x364D5F4Eu
+#define M7WORD 0x374D5F4Eu
 #define CLEWORD 0x454C435Fu
-enum { NONE, M6, CLE, TTL, M, MULTI };                           /* 0-2: what is picked, also the value in the settings record */
+enum { NONE, M6, CLE, M7, TTL, M, MULTI };                       /* 0-3: what is picked, also the value in the settings record */
 enum { TABLE, RULER, WORDS, PAIR };                              /* what the bar shows */
 enum { SPARE = 41 };                                             /* record bytes 41-45: stock uses bit 0 only */
 #define RECORD (A_PACKED - 80)
 
+static const char MODE_NAME[7][6] = { "", "M6", "CLE", "M7", "TTL", "M", "Multi" };
 static int iso_ok(int c) { return c >= 8 && c <= 48; }           /* ISO 6 ... 6400 */
-static int picked(void) { u32 p = own->picked; return p == M6WORD ? M6 : p == CLEWORD ? CLE : NONE; }
+static int picked(void) { u32 p = own->picked; return p == M6WORD ? M6 : (HAS_M7 && p == M7WORD) ? M7 : p == CLEWORD ? CLE : NONE; }
 static int kind(void) { int m = RAM8(A_FLASH_MODE) & 3, p = picked(); return m == 0 ? (p ? p : TTL) : m == 1 ? M : MULTI; }
 
 static void fresh(void) { own->up = own->held = 0; own->seen0 = own->seen1 = own->seen2 = ~0u; }
 void c_load(void)
 {
     int c = RAM8(RECORD + SPARE + 1) >> 1, p = RAM8(RECORD + 1) & 3 ? NONE : RAM8(RECORD + SPARE) >> 1;
-    own->picked = p == M6 ? M6WORD : p == CLE ? CLEWORD : 0;
+    own->picked = p == M6 ? M6WORD : (HAS_M7 && p == M7) ? M7WORD : p == CLE ? CLEWORD : 0;
     own->iso = own->old_iso = iso_ok(c) ? c : 24;
     own->paper = 0; fresh();
 }
@@ -125,7 +130,7 @@ static void column(int i, int x, const char *number, const char *name, u32 colou
     set_text(own->num[i], number); tint(own->num[i], colour); align(own->num[i], TOP_MID, x, 31 - UP_NUM);
     set_text(own->sub[i], name); align(own->sub[i], TOP_MID, x, 52 - UP_BOLD);
 }
-/* Farthest distance in M6 (all of the light), the one right distance in M. light = tenths of a stop against ISO 100, full power. */
+/* Farthest distance in M6/M7 (all of the light), the one right distance in M. light = tenths of a stop against ISO 100, full power. */
 /* gn = guide number in tenths, metres, ISO 100: set by src/build.py, one for the bare head and one for the wide panel */
 static void distances(int light, int gn)
 {
@@ -174,7 +179,6 @@ static int child(obj *o, obj *parent) { return o && parent && PARENT(o) == paren
 static void panel(void)
 {
     static const struct { u16 tile; char name[14]; } T[6] = { { 0x1278, "Lock" }, { 0x1294, "Wireless role" }, { 0x1240, "Radio" }, { 0x125C, "Menu" }, { 0x12B0, "High-speed" }, { 0x12CC, "Mode" } };
-    static const char NAME[6][6] = { "", "M6", "CLE", "TTL", "M", "Multi" };
     int i, k; obj *t, *icon, *n;
     for (i = 0; i < 6; i++) {
         t = OBJ(0x20000000u + T[i].tile); icon = OBJ(0x20000008u + T[i].tile);
@@ -189,18 +193,18 @@ static void panel(void)
         }
         if (i == 4) tint(USER(t), RAM8(A_FLASH_MODE) & 0x10 ? GREY : DIM);
         if (i == 5 && (n = USER(icon))) {                        /* wireless has names of its own there ("Gr"): stock's label */
-            const char *s = NAME[kind()], *was = TEXT(n);
+            const char *s = MODE_NAME[kind()], *was = TEXT(n);
             show(icon, WIRELESS != 0); show(n, !WIRELESS);
             for (k = 0; s[k] && s[k] == was[k]; k++) ;
             if (s[k] != was[k]) { set_text(n, s); align(n, TOP_MID, 0, 39 - UP_MODE); }
         }
     }
 }
-int c_cycle(int wireless)                                        /* the mode button, now in TTL, M6 or CLE. 1 = stay in stock's TTL */
+int c_cycle(int wireless)                                        /* the mode button, now in TTL, M6, (M7) or CLE. 1 = stay in stock's TTL */
 {
     if (wireless) return 0;
     if (own->picked == CLEWORD) { own->picked = 0; return 0; }   /* CLE > M: stock does the rest */
-    own->picked = own->picked == M6WORD ? CLEWORD : M6WORD;
+    own->picked = own->picked == M6WORD ? (HAS_M7 ? M7WORD : CLEWORD) : own->picked == M7WORD ? CLEWORD : M6WORD;
     panel(); save_soon();
     return 1;
 }
@@ -221,9 +225,8 @@ static int sheet(void) { obj *v = OBJ(A_VALUE_BOX); return !RAM8(A_SCREEN_NO) &&
 
 void c_screen(void)
 {
-    static const char NAME[6][6] = { "", "M6", "CLE", "TTL", "M", "Multi" };
     obj *v = OBJ(A_VALUE_BOX), *s = OBJ(A_MAIN_SCREEN), *title = TITLE, *warning = WARNING;
-    int mode = RAM8(A_FLASH_MODE), shoe = SHOE_ISO, flag = FILM_FLAG, cam = RAM8(A_CAMERA) == 1, live = iso_ok(shoe), k, low, ready, i, left, power, comp, times = TIMES, hertz = HERTZ, sel = SELECTED, wide = RAM8(A_GN_LOW) != 0;   /* one look: a packet may change them at any moment */
+    int mode = RAM8(A_FLASH_MODE), shoe = SHOE_ISO, flag = FILM_FLAG, cam = RAM8(A_CAMERA) == 1, live = iso_ok(shoe), k, leica, low, ready, i, left, power, comp, times = TIMES, hertz = HERTZ, sel = SELECTED, wide = RAM8(A_GN_LOW) != 0;   /* one look: a packet may change them at any moment */
     u32 a, b, c = 0;
     if ((mode & 3) && picked()) own->picked = 0;                 /* left for another mode, by whatever way */
     if (!iso_ok(own->iso)) own->iso = own->old_iso = 24;
@@ -244,9 +247,9 @@ void c_screen(void)
     if (!own->up) { show(own->paper, 1); show(own->title, 1); own->up = 1; own->seen0 = ~0u; }
     if (title && !(FLAGS(title) & HIDDEN)) show(title, 0);
 
-    k = kind();
-    ready = k == M6 ? flag == 0xA5 : k == CLE ? flag == 0xC1 : 1;
-    low = k == M6 ? TABLE : k == CLE ? WORDS : k == MULTI ? PAIR : k == TTL || cam ? RULER : mode & 0x10 ? WORDS : TABLE;
+    k = kind(); leica = k == M6 || k == M7;
+    ready = k == M6 ? flag == 0xA5 : k == M7 ? flag == 0xA7 : k == CLE ? flag == 0xC1 : 1;
+    low = leica ? TABLE : k == CLE ? WORDS : k == MULTI ? PAIR : k == TTL || cam ? RULER : mode & 0x10 ? WORDS : TABLE;
     comp = -(int)(signed char)COMP; comp = comp > 18 ? 18 : comp < -18 ? -18 : comp;
     power = k == MULTI ? MULTI_POWER : RAM8(A_POWER); if (power > 70) power = 70;
     left = leftmost(s);
@@ -256,8 +259,8 @@ void c_screen(void)
     if (a == own->seen0 && b == own->seen1 && c == own->seen2) return;
     own->seen0 = a; own->seen1 = b; own->seen2 = c;
 
-    set_text(own->title, NAME[k]); tint(own->title, !ready ? DIM : k == M6 ? RED : WHITE);
-    i = (k == M6 || (k == M && !cam)) && left > 170;             /* the film speed: where the distances use it, if the symbols leave room */
+    set_text(own->title, MODE_NAME[k]); tint(own->title, !ready ? DIM : leica ? RED : WHITE);
+    i = (leica || (k == M && !cam)) && left > 170;               /* the film speed: where the distances use it, if the symbols leave room */
     show(own->iso_label, i);
     if (i) { iso_text(); tint(own->iso_label, live ? WHITE : DIM); align(own->iso_label, TOP_RIGHT, left - 10 - 320, 21 - UP_ISO); }
 
@@ -268,7 +271,7 @@ void c_screen(void)
 
     for (i = 0; i < 4; i++) { int on = low == TABLE || (low == PAIR && i < 2); show(own->num[i], on); show(own->sub[i], on); if (i < 3) show(own->div[i], low == TABLE || (low == PAIR && i == 1)); }
     show(own->note, low == RULER || low == WORDS); show(own->reach, 0);
-    if (low == TABLE) distances((own->iso - 24) * 10 / 4 + (k == M6 ? -comp * 10 / 6 : -power), wide ? GUIDE_WIDE : GUIDE);
+    if (low == TABLE) distances((own->iso - 24) * 10 / 4 + (leica ? -comp * 10 / 6 : -power), wide ? GUIDE_WIDE : GUIDE);
     else if (low == PAIR) {
         char t[8]; *digits(t, times) = 0; column(0, -75, t, "TIMES", sel == 4 ? RED : WHITE); *digits(t, hertz) = 0; column(1, 75, t, "HZ", sel == 3 ? RED : WHITE);
     } else if (low == RULER) {
@@ -289,8 +292,9 @@ void c_screen(void)
 static int panel_shut(void) { obj *p = OBJ(0x2000123C); return p && XY(p, 3) < 0; }
 void c_touch(u8 *data)                                           /* after stock's read of the finger: x, y, and at 0x0E 1 = down */
 {
-    if (sheet() && own->up && panel_shut()) { own->held = data[0x0E] != 0; data[0x0E] = 0; }
+    if (sheet() && own->up && panel_shut()) { if (own->held == 2 && data[0x0E]) return; own->held = data[0x0E] != 0; data[0x0E] = 0; }
     else if (own->held == 1) { if (!data[0x0E]) own->held = 0; data[0x0E] = 0; }   /* it was there before the panel came: lift it first */
+    else own->held = data[0x0E] ? 2 : 0;                         /* it went down in the panel: stays Godox's until lifted, also if MENU shuts the panel meanwhile */
 }
 void c_wheel(int clicks, int up)                                 /* in CLE the compensation can't be seen or sent: the wheel leaves it alone, everything else as stock (it also wakes the screen) */
 {

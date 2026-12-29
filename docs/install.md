@@ -12,7 +12,7 @@ Read the [safety page](safety.md) before you start.
 
 ## 1. Make the file
 
-1. Open **[this page](https://sconner1337.github.io/godox-m6-ttl/)**.
+1. Open **[this page](https://sdierauf.github.io/godox-m7-m6-ttl/)**.
 2. Click the button for your flash. This downloads Godox's own firmware.
 3. Drop that file on the page, then save the new one: `iT30ProL_V1.01_film-ttl.bin`.
 
@@ -30,14 +30,14 @@ I installed mine exactly this way.
 
 ## First checks
 
-Do 1 and 2 first. Then do 3 and 4 for the M6 TTL, or 5 for the CLE. If a check fails, stop there.
+Do 1 and 2 first. Then do 3 and 4 for the M6 TTL or M7, or 5 for the CLE. If a check fails, stop there.
 
 | # | Do this | It should |
 |---|---|---|
-| 1 | No camera yet. Press MENU and tap the mode button through all five modes. Switch the flash off and on in M6 | look like [these screens](img/screens-all.png) and come back in M6 |
-| 2 | Press the green button in M at 1/128, then in TTL, M6 and CLE. Then **switch the flash off** | only give small flashes. If you get a bright one, don't use it |
-| 3 | **M6 TTL:** slide the flash on and switch it on. Pick M6 and tap the shutter button | show M6 in red, and the film speed from the camera |
-| 4 | **M6 TTL:** use scrap film, a dim room and a white wall 1.5 m away. ISO 400, 1/30. Shoot at f/4, at f/16, and with the lens cap on | get clearly brighter each time |
+| 1 | No camera yet. Press MENU and tap the mode button through all six modes (`TTL → M6 → M7 → CLE → M → Multi`). Switch the flash off and on in M6 or M7 | come back in the mode you left it in |
+| 2 | Press the green button in M at 1/128, then in TTL, M6, M7 and CLE. Then **switch the flash off** | only give small flashes. If you get a bright one, don't use it |
+| 3 | **M6 TTL / M7:** slide the flash on and switch it on. Pick M6 (or M7) and tap the shutter button | show M6 (or M7) in red, and the film speed from the camera |
+| 4 | **M6 TTL / M7:** use scrap film (or an empty camera with the back closed), a dim room and a white wall 1.5 m away. ISO 400, 1/30 (or 1/50 / `AUTO` on M7). Shoot at f/4, at f/16, and with the lens cap on | get clearly brighter each time |
 | 5 | **CLE:** slide the flash on and switch it on. Pick CLE, dial at **A**, ISO 400. Then shoot as in 4 | get clearly brighter each time |
 
 Check 4 or 5 shows that the camera controls the flash. If all three flashes look the same, look under [Problems](#problems).
@@ -55,8 +55,8 @@ Unzip Godox's file and install the `.bin` inside with G3, the same way. I've don
 | The page doesn't take the file | Use Godox's file just as you downloaded it. Only L V1.01 and N V1.02 are supported |
 | G3 doesn't find the flash | Switch the flash off, hold MENU, and only then plug it in. Try another cable |
 | The flash doesn't start | Hold MENU while you plug it in, and install again |
-| M6 stays grey | Tap the shutter button. Push the flash all the way in. Clean the contacts. Switch the flash off and on |
-| Dark frames in M6 | Is wireless off? Is the shutter at 1/50 or slower? Is your subject within the distance on the screen? |
+| M6 or M7 stays grey | Tap the shutter button. Push the flash all the way in. Clean the contacts. Switch the flash off and on |
+| Dark frames in M6 or M7 | Is wireless off? Is the shutter at 1/50 or slower (or `AUTO` on M7)? Is your subject within the distance on the screen? |
 | CLE says "Switch the flash off and on" | It was on another camera before. Do what it says |
 | Full power every time on the CLE | Is the dial at A? Is the flash pushed all the way in? |
 
@@ -65,8 +65,8 @@ Unzip Godox's file and install the `.bin` inside with G3, the same way. I've don
 Only for Linux, or if G3 doesn't work. You need Python 3.
 
 ```bash
-git clone https://github.com/sconner1337/godox-m6-ttl
-cd godox-m6-ttl
+git clone https://github.com/sdierauf/godox-m7-m6-ttl
+cd godox-m7-m6-ttl
 python tools/patch.py path/to/Godox_iT30proL_V1.01.zip
 pip install hidapi
 python tools/flash.py iT30ProL_V1.01_film-ttl.bin

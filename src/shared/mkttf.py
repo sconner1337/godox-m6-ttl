@@ -6,7 +6,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); STOCK_FNS = (0x080382FD, 0x08
 FACE = {4: "Blinker-Regular.ttf", 6: "Blinker-SemiBold.ttf"}; GREY = 163 / 255                # GREY: the design's #A3A6B0 against white
 AZ = "abcdefghijklmnopqrstuvwxyz"
 FONTS = {  # name: (size, weight, characters)
-    "BIG": (50, 6, "0123456789+-./TL"), "MODE": (32, 6, "M6CLETulti"), "NUM": (30, 6, "0123456789."), "NAME": (22, 6, "M6CLETulti0123456789+-."),
+    "BIG": (50, 6, "0123456789+-./TL"), "MODE": (32, 6, "M67CLETulti"), "NUM": (30, 6, "0123456789."), "NAME": (22, 6, "M6CLETulti0123456789+-."),
     "ISO": (18, 6, "ISO 0123456789"), "BOLD": (16, 6, "F0123456789.TIMESHZm"), "TEXT": (16, 4, " +-/0123456789ACDHLMRSTWm" + AZ), "ENDS": (14, 4, "+-/0123456789"), "NOTE": (20, 4, " -ACHSTW" + AZ)}
 def glyph(face, ch):
     ch = "\u2212" if ch == "-" else ch; adv = face.getlength(ch); im = Image.new("L", (120, 120)); ImageDraw.Draw(im).text((30, 80), ch, font=face, fill=255, anchor="ls"); b = im.getbbox()

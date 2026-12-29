@@ -1,7 +1,8 @@
 """Tests of the Leica version on the whole main chip (emulator). test_look.py [PART]; without one all parts run, twelve side by side. No hardware."""
 import os,sys,subprocess,time
 HERE=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,HERE)
-PARTS=['power1','power2','comp','m6table0','m6table1','mtable0','mtable1','states','reach','multi','cycle','panel-hss','panel-radio','panel-menu','panel-lock','panel-role']+[f'touch-{m}' for m in ('ttl','m6','cle','m','multi')]+['held0','menuclose0','menuclose1','menuclose2','lock','wheel-CLE','wheel-TTL','wheel-M6','wheel-M','held1','held2','keep-m6','keep-cle','menus','wireless','empty','reset','race','junk','stockmenu','sleep','heap0','heap1']
+HAS_M7=True
+PARTS=['power1','power2','comp','m6table0','m6table1'] + (['m7table0','m7table1'] if HAS_M7 else []) + ['mtable0','mtable1','states','reach','multi','cycle','panel-hss','panel-radio','panel-menu','panel-lock','panel-role']+[f'touch-{m}' for m in (('ttl','m6','m7','cle','m','multi') if HAS_M7 else ('ttl','m6','cle','m','multi'))]+['held0','menuclose0','menuclose1','menuclose2','lock','wheel-CLE','wheel-TTL','wheel-M6'] + (['wheel-M7'] if HAS_M7 else []) + ['wheel-M','held1','held2','keep-m6'] + (['keep-m7'] if HAS_M7 else []) + ['keep-cle','menus','wireless','empty','reset','race','junk','stockmenu','sleep','heap0','heap1']
 if __name__=='__main__' and len(sys.argv)!=2:
     from concurrent.futures import ThreadPoolExecutor
     def one(x): t=time.time(); r=subprocess.run([sys.executable,'-B',os.path.abspath(__file__),x],capture_output=True,text=True,encoding='utf-8',env=dict(os.environ,PYTHONIOENCODING='utf-8')); return x,r.returncode,r.stdout+r.stderr[-900:],time.time()-t
@@ -35,18 +36,22 @@ elif what=='comp':
         if o!=want or abs(float(o)-v/6)>.04 or abs(markx(b)-(160+5*v))>1.6: bad.append((v,o,g,markx(b)))
     ok(not bad,'compensation -3.0 ... +3.0 in thirds: number as Godox\'s own label, mark in place'); print(*bad[:5],sep='\n' if bad else '')
 elif 'table' in what:
-    wide=int(what[-1]); six=what.startswith('m6'); b=Flash(NEW).go(0,M6) if six else Flash(NEW).go(1); b.shoe(); b.u.hook_add(UC_HOOK_MEM_READ,lambda u,a,ad,k,v,d:u.mem_write(0x20000603,bytes([wide])),begin=0x20000603,end=0x20000603); bad=[]; n=0
+    wide=int(what[-1]); six=what.startswith('m6'); seven=what.startswith('m7'); leica=six or seven
+    b=Flash(NEW).go(0,M6) if six else Flash(NEW).go(0,M7) if seven else Flash(NEW).go(1); b.shoe(0xA7 if seven else 0xA5); b.u.hook_add(UC_HOOK_MEM_READ,lambda u,a,ad,k,v,d:u.mem_write(0x20000603,bytes([wide])),begin=0x20000603,end=0x20000603); bad=[]; n=0
     for code,iso in ((8,6),(24,100),(25,125),(32,400),(48,6400)):                  # 24 + 4 per stop; the camera's thirds are +1 and +3
-        for v in ((0,6,-6,18,-18,2) if six else (0,3,7,10,33,70)):
-            b.poke(0x20000E8A,code); b.poke(COMP if six else POWER,v&255); w=dist(bl.GUIDE_WIDE/10 if wide else bl.GUIDE/10,100*2**((code-24)/4),-v/6 if six else round(v/10*3)/3); n+=1
+        for v in ((0,6,-6,18,-18,2) if leica else (0,3,7,10,33,70)):
+            b.poke(0x20000E8A,code); b.poke(COMP if leica else POWER,v&255); w=dist(bl.GUIDE_WIDE/10 if wide else bl.GUIDE/10,100*2**((code-24)/4),-v/6 if leica else round(v/10*3)/3); n+=1
             def good(): s=[b.t(i) for i in range(2,6)]; return all(x and near(x,y) for x,y in zip(s,w)) and [b.t(k) for k in range(6,10)]==['F2','F4','F8','F16'] and b.t(1)==f'ISO {iso}'
             if not until(b,good): bad.append((code,v,[b.t(i) for i in range(1,6)],[round(y,2) for y in w]))
-    ok(not bad,f'{"M6" if six else "M"}, {"wide panel" if wide else "normal head"}: {n} settings of film speed and {"compensation" if six else "power"}, distances and film speed right'); print(*bad[:5],sep='\n' if bad else '')
+    ok(not bad,f'{"M6" if six else "M7" if seven else "M"}, {"wide panel" if wide else "normal head"}: {n} settings of film speed and {"compensation" if leica else "power"}, distances and film speed right'); print(*bad[:5],sep='\n' if bad else '')
 elif what=='states':
     col=lambda b,x0,y0,x1,y1:max(((b.frame.getpixel((x,y))) for x in range(x0,x1) for y in range(y0,y1)),key=sum)
-    b=Flash(NEW).go(0,M6); b.run(400); g=col(b,12,5,45,24); b.shoe(); b.run(300); r=max((b.frame.getpixel((x,y)) for x in range(12,45) for y in range(5,24)),key=lambda c:c[0]); ok(max(g)-min(g)<30 and 70<g[0]<130 and r[0]>240 and r[1]<90,f'M6: dark grey {g} until the camera has answered, then red {r}'); ok(b.t(1)=='ISO 400','film speed from the camera: '+str(b.t(1)))
+    b=Flash(NEW).go(0,M6); b.run(400); g=col(b,12,5,45,24); b.shoe(0xA7,32); b.run(300); g_wrong=col(b,12,5,45,24); ok(g_wrong==g,'M6 ignores M7 flag (stays grey)'); b.shoe(0xA5,32); b.run(300); r=max((b.frame.getpixel((x,y)) for x in range(12,45) for y in range(5,24)),key=lambda c:c[0]); ok(max(g)-min(g)<30 and 70<g[0]<130 and r[0]>240 and r[1]<90,f'M6: dark grey {g} until the camera has answered, then red {r}'); ok(b.t(1)=='ISO 400','film speed from the camera: '+str(b.t(1)))
     b.poke(0x20000E8B,0); b.run(400); g2=col(b,12,5,45,24); ok(g2==g,'camera gone (flag off): grey again')
-    b=Flash(NEW).go(0,CLE); b.shoe(0xC1,0); w=col(b,12,5,50,24); ok(min(w)>240 and b.t(21)=='Camera dial at A' and b.t(14)=='TTL' and b.t(1) is None and b.t(2) is None,f'CLE ready: white, "{b.t(21)}", no distances, no film speed'); b.shoe(0xA5,32); b.run(300); w=col(b,12,5,50,24); ok(max(w)<130 and b.t(21)=='Switch the flash off and on',f'CLE picked after another camera: grey, "{b.t(21)}"')
+    if HAS_M7:
+        b=Flash(NEW).go(0,M7); b.run(400); g7=col(b,12,5,45,24); b.shoe(0xA5,32); b.run(300); g7_wrong=col(b,12,5,45,24); ok(g7_wrong==g7,'M7 ignores M6 flag (stays grey)'); b.shoe(0xA7,24); b.run(300); r7=max((b.frame.getpixel((x,y)) for x in range(12,45) for y in range(5,24)),key=lambda c:c[0]); ok(max(g7)-min(g7)<30 and 70<g7[0]<130 and r7[0]>240 and r7[1]<90 and b.title()=='M7' and b.t(1)=='ISO 100',f'M7: dark grey {g7} until M7 answers, then red {r7}, {b.title()}, {b.t(1)}')
+        b.poke(0x20000E8B,0); b.run(400); ok(col(b,12,5,45,24)==g7,'M7 gone (flag off): grey again')
+    b=Flash(NEW).go(0,CLE); b.shoe(0xC1,0); w=col(b,12,5,50,24); ok(min(w)>240 and b.t(21)=='Camera dial at A' and b.t(14)=='TTL' and b.t(1) is None and b.t(2) is None,f'CLE ready: white, "{b.t(21)}", no distances, no film speed'); b.shoe(0xA5,32); b.run(300); w=col(b,12,5,50,24); ok(max(w)<130 and b.t(21)=='Switch the flash off and on',f'CLE picked after M6: grey, "{b.t(21)}"'); b.shoe(0xA7,32); b.run(300); w=col(b,12,5,50,24); ok(max(w)<130 and b.t(21)=='Switch the flash off and on',f'CLE picked after M7: grey, "{b.t(21)}"')
     b=Flash(NEW).go(1); b.poke(MODE,b.peek(MODE)|0x10); b.run(500); ok(b.t(21)=='High-speed sync' and b.t(2) is None,'M with high-speed sync: no distances'); i=b.xy(b.mine(1)); ok(b.t(1) and i[0]>60 and i[2]<b.xy(b.w(0x2000071C))[0],f'film speed stays clear of the symbols, x {i[0]}-{i[2]}')
 elif what=='reach':
     A,C=Flash(STOCK).go(0),Flash(NEW).go(0); L=[]
@@ -58,14 +63,24 @@ elif what=='reach':
     print('     ',*L,sep='\n      '); ok(all(x[2]==1 and x[7] and x[5] and all(abs(p-max(-.18,min(q,4.18)))<.06 for p,q in zip(x[5],x[6])) for x in L),"digital camera: reach drawn at the same distances as on Godox's scale")
 elif what=='multi':
     b=Flash(NEW).go(2); s=lambda:(b.t(2),b.t(3)); a=s(); b.set(); b.run(300); b.wheel(3); b.run(300); c=s(); b.set(); b.run(300); b.wheel(4); b.run(300); d=s(); ok(a==('5','5') and c[0]==str(b.peek(0x2000056E))!='5' and c[1]=='5' and d[1]==str(b.peek(0x2000056F))!='5' and d[0]==c[0],f'Multi: SET and wheel change times, then Hz: {a} {c} {d}')
-    b.set(); b.run(300); p=b.peek(0x2000059C); b.wheel(2); g=until(b,lambda:b.t(14)==godox(b)); ok(b.peek(0x2000059C)!=p and g,'SET again: the wheel sets the power, '+b.t(14))
+    b.set(); b.run(300); p=b.peek(0x2000059C); b.wheel(2); b.run(600); g=until(b,lambda:b.t(14)==godox(b)); ok(b.peek(0x2000059C)!=p and g,'SET again: the wheel sets the power, '+b.t(14))
     bad=[]
     for t,h in ((1,1),(14,100),(90,99),(100,100)): b.poke(0x2000056E,t); b.poke(0x2000056F,h); bad+=[] if until(b,lambda:s()==(str(b.peek(0x2000056E)),str(b.peek(0x2000056F))) and b.on(b.mine(3))) else [(t,h,s())]
     ok(not bad,f'large numbers {bad}')
 elif what=='cycle':
-    b=Flash(NEW).go(0); b.shoe(0xC1,0); b.menu(); L=[]
-    for _ in range(11): L.append((b.peek(MODE)&3,b.picked(),b.title(),b.button())); b.mode(); b.again()
-    W=[(0,'-','TTL','TTL'),(0,'M6','M6','M6'),(0,'CLE','CLE','CLE'),(1,'-','M','M'),(2,'-','Multi','Multi')]; ok(L==[W[i%5] for i in range(11)],'mode button, eleven steps: '+' > '.join(x[3] for x in L)); print('' if L==[W[i%5] for i in range(11)] else L)
+    b=Flash(NEW).go(0); b.shoe(0xC1,0); b.menu(); L=[]; F={}
+    W=[(0,'-','TTL','TTL'),(0,'M6','M6','M6')]+([(0,'M7','M7','M7')] if HAS_M7 else [])+[(0,'CLE','CLE','CLE'),(1,'-','M','M'),(2,'-','Multi','Multi')]
+    steps=2*len(W)+1
+    for _ in range(steps):
+        L.append((b.peek(MODE)&3,b.picked(),b.title(),b.button()))
+        if b.button() in ('M6','M7') and b.button() not in F: F[b.button()]=b.frame.crop((215,95,275,135)).copy()
+        b.mode(); b.again()
+    ok(L==[W[i%len(W)] for i in range(steps)],f'mode button, {steps} steps: '+' > '.join(x[3] for x in L)); print('' if L==[W[i%len(W)] for i in range(steps)] else L)
+    if HAS_M7:
+        diff=boot.different(F['M6'],F['M7'])
+        right_lit=sum(1 for x in range(30,60) for y in range(40) if min(F['M7'].getpixel((x,y)))>200)
+        mid_lit=sum(1 for x in range(31,39) for y in range(20,32) if min(F['M7'].getpixel((x,y)))>200)
+        ok(diff>30 and right_lit>60 and mid_lit>20,f'M7 mode button renders visible 7 glyph (diff vs M6: {diff} px, right: {right_lit} px, interior: {mid_lit} px)')
 elif what.startswith('panel-'):
     k=what[6:]; at={'hss':(80,125),'radio':(80,45),'menu':(240,45),'lock':(80,45),'role':(240,45)}[k]; r=[]
     for img in (STOCK,NEW):
@@ -76,8 +91,8 @@ elif what.startswith('panel-'):
     ok(r[0][:4]==r[1][:4] and (r[0][0] or k in('lock','role')),f'panel button {k}: same effect as in the stock firmware {r[1][0]}'); 
     if k=='menu': ok(same(r[0][4],r[1][4]),"the menu itself: pixel for pixel Godox's")
 elif what.startswith('touch-'):
-    k=what[6:]; setup={'ttl':(0,None),'m6':(0,M6),'cle':(0,CLE),'m':(1,None),'multi':(2,None)}[k]; G=[('tap',[(x,y)]*2) for x in (35,160,285) for y in (12,65,135)]+[('drag',[(x,y) for x in range(30,300,12)]) for y in (65,107,140)]+[('drag back',[(x,107) for x in range(290,30,-12)]),('swipe down',[(160,y) for y in range(3,165,9)]),('swipe up',[(160,y) for y in range(165,5,-9)]),('long press',[(285,65)]*70),('forehead',[(280+(i%3)*4,60+(i%5)*6) for i in range(40)])]
-    b=Flash(NEW).go(*setup); b.shoe({'m6':0xA5,'cle':0xC1}.get(k,0),32 if k=='m6' else 0); b.awake(); b.run(1500); s=b.state(); f=b.frame.copy(); bad=[]
+    k=what[6:]; setup={'ttl':(0,None),'m6':(0,M6),'m7':(0,M7),'cle':(0,CLE),'m':(1,None),'multi':(2,None)}[k]; G=[('tap',[(x,y)]*2) for x in (35,160,285) for y in (12,65,135)]+[('drag',[(x,y) for x in range(30,300,12)]) for y in (65,107,140)]+[('drag back',[(x,107) for x in range(290,30,-12)]),('swipe down',[(160,y) for y in range(3,165,9)]),('swipe up',[(160,y) for y in range(165,5,-9)]),('long press',[(285,65)]*70),('forehead',[(280+(i%3)*4,60+(i%5)*6) for i in range(40)])]
+    b=Flash(NEW).go(*setup); b.shoe({'m6':0xA5,'m7':0xA7,'cle':0xC1}.get(k,0),32 if k in ('m6','m7') else 0); b.awake(); b.run(1500); s=b.state(); f=b.frame.copy(); bad=[]
     for n,p in G:
         b.finger(*p)
         if b.state()!=s: bad.append((n,p[0],{i:(s[i],v) for i,v in b.state().items() if v!=s[i]})); s=b.state()
@@ -103,7 +118,7 @@ elif what=='lock':
 elif what=='wheel-CLE':
     b=Flash(NEW).go(0,CLE); b.shoe(0xC1,0); c=b.peek(COMP); f=b.frame.copy(); b.wheel(5); b.run(300); b.wheel(-2); b.run(300); ok(b.peek(COMP)==c and same(f,b.frame),'CLE: the wheel changes nothing')
 elif what.startswith('wheel-'):
-    for n,s,a in (('TTL',(0,None),COMP),('M6',(0,M6),COMP),('M',(1,None),POWER)):
+    for n,s,a in (('TTL',(0,None),COMP),('M6',(0,M6),COMP),('M7',(0,M7),COMP),('M',(1,None),POWER)):
         if n!=what[6:]: continue
         A,C=Flash(STOCK).go(s[0]),Flash(NEW).go(*s); r=[]
         for b in (A,C):
@@ -111,10 +126,13 @@ elif what.startswith('wheel-'):
             q=[]; [(b.wheel(k),b.run(200),q.append(b.peek(a))) for k in (2,-3,5)]; r.append(q)
         ok(r[0]==r[1] and len(set(r[0]))>2,f'{n}: the wheel does the same as in the stock firmware {r[1]}')
 elif what.startswith('keep-'):
-    w={'m6':M6,'cle':CLE}[what[5:]]; b=Flash(NEW).go(0,w); b.shoe(*((0xA5,32) if w==M6 else (0xC1,0))); b.wheel(1); b.wheel(-1); b.run(5000); r=b.slots()[-1]; pg=bytes(b.page()); a=Flash(NEW,pg); a.start(0); a.run(900); ok(r[41]>>1==(1 if w==M6 else 2) and a.title()==what[5:].upper()==a.picked(),f'switched off and on: {a.title()}')
-    if w==M6: ok(r[42]>>1==32 and a.t(1)=='ISO 400','last film speed kept, '+str(a.t(1)))
-    s,z=Flash(STOCK,pg),Flash(STOCK); s.start(0); z.start(0); s.run(900); z.run(900); ok(same(s.frame,z.frame),"Godox's own firmware starts from the same settings, every pixel as usual"); a.menu(); a.mode(); 
-    if w==M6: a.again(); a.mode()
+    w={'m6':M6,'m7':M7,'cle':CLE}[what[5:]]; b=Flash(NEW).go(0,w); b.shoe(*((0xA5,32) if w==M6 else (0xA7,32) if w==M7 else (0xC1,0))); b.wheel(1); b.wheel(-1); b.run(5000); r=b.slots()[-1]; pg=bytes(b.page()); a=Flash(NEW,pg); a.start(0); a.run(900); ok(r[41]>>1=={M6:1,CLE:2,M7:3}[w] and a.title()==what[5:].upper()==a.picked(),f'switched off and on: {a.title()}')
+    if w in (M6,M7): ok(r[42]>>1==32 and a.t(1)=='ISO 400','last film speed kept, '+str(a.t(1)))
+    s,z=Flash(STOCK,pg),Flash(STOCK); s.start(0); z.start(0); s.run(900); z.run(900); ok(same(s.frame,z.frame),"Godox's own firmware starts from the same settings, every pixel as usual")
+    a.menu()
+    for i in range({M6:3 if HAS_M7 else 2,M7:2,CLE:1}[w]):
+        if i: a.again()
+        a.mode()
     a.menu(); a.run(400); a.wheel(1); a.run(5000); r=a.slots()[-1]; ok(r[41]>>1==0 and r[1]&3==1,'on to M and saved: nothing picked')
 elif what=='menus':
     b=Flash(NEW).go(0,M6); b.shoe(); b.run(300); f=b.frame.copy(); used=lambda:sum(1 for x in bytes(b.u.mem_read(0x10000000,0x10000)) if x)

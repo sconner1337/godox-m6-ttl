@@ -2,10 +2,10 @@
 
 # Using it
 
-Press **MENU**, then tap the mode button until you see the mode you want: TTL, **M6**, **CLE**, M or Multi. Press MENU again to close. The flash remembers the mode when you switch it off.
+Press **MENU**, then tap the mode button until you see the mode you want: TTL, **M6**, **M7**, **CLE**, M or Multi. Press MENU again to close. The flash remembers the mode when you switch it off.
 
 - **Touch is off on the main screens.** My forehead kept changing the settings. Touch still works in the menus.
-- **Keep wireless off** in M6 and CLE mode. With wireless on, the camera can't control the flash.
+- **Keep wireless off** in M6, M7 and CLE mode. With wireless on, the camera can't control the flash.
 - Read the [five rules](safety.md#rules-while-this-firmware-is-on-the-flash) once. They matter in daily use.
 
 ## M6: for the Leica M6 TTL
@@ -23,6 +23,17 @@ After a shot, ignore the bolt. The flash doesn't tell the camera if the exposure
 
 Very close, with the aperture wide open, the picture may come out a little too bright. The flash can't get any shorter. I estimate half a stop at 1.5 m, f/4 and ISO 400.
 
+## M7: for the Leica M7
+
+Works the same way as **M6**, in both **Manual** (`1/50` or slower) and **`AUTO`** (aperture priority):
+
+1. Set the shutter dial to `1/50` (the flash mark) or slower, or **`AUTO`**.
+2. Half-press the shutter button. **M7** turns red, and the film speed from the camera appears.
+3. Pick an aperture. The four numbers are how far the flash reaches. Anything closer is fine.
+4. Wait for the lightning bolt in the viewfinder, and shoot.
+
+Turn the **wheel** for compensation, from −3 to +3 stops. After a shot, ignore the bolt (as on the M6 TTL, the flash leaves the exposure-OK bit unset). Note: `B` (Bulb) has not been captured during diagnostics; if the M7 sends a different camera-mode byte on `B`, `M7` stays grey and fails safe to Godox's 26 µs pop.
+
 ## CLE: for the Minolta CLE
 
 <img src="img/screen-cle.svg" alt="CLE screen" width="352">
@@ -38,7 +49,7 @@ If the flash is too weak for the scene, the CLE keeps the shutter open longer. W
 
 <img src="img/screen-m.svg" alt="M screen" width="352">
 
-Set the power with the wheel. The four numbers are the right distance for each aperture. They use the last film speed an M6 TTL sent, or ISO 100.
+Set the power with the wheel. The four numbers are the right distance for each aperture. They use the last film speed an M6 TTL or M7 sent, or ISO 100.
 
 ## TTL and Multi
 

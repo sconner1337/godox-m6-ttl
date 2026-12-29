@@ -15,7 +15,7 @@ I have tested this on **one** iT30Pro L. Nobody has tested the N version. You do
 ## Rules while this firmware is on the flash
 
 1. **Switch the flash off before you slide it on or off a camera.** It remembers the last camera it was on. In CLE mode, a contact that touches metal can set off a full flash.
-2. **Pick the right mode.** M6 for the M6 TTL, CLE for the CLE. In plain TTL, a film camera only gets a tiny flash and the frame will be dark. M works on both.
+2. **Pick the right mode.** M6 for the M6 TTL, M7 for the Leica M7, CLE for the CLE. In plain TTL, a film camera only gets a tiny flash and the frame will be dark. M works on all three.
 3. **Leave CLE mode when you take the flash off the CLE.** In CLE mode, any camera that sends no signal gets full power every time.
 4. **On the CLE, set the shutter dial to A.** At 60 it sends no signal, so you get full power.
 5. **Wait a second after a shot before you change the mode.** Otherwise it could fire twice.
@@ -43,4 +43,4 @@ If the program failed in the middle of a flash, all the stored energy could go t
 
 ## Your camera
 
-All the signals I measured were 3.3 volts or less, and my two cameras are fine. That is still only one M6 TTL and one CLE. As far as I know, Leica no longer repairs the electronics of the M6 TTL.
+All the signals measured were 3.3 volts or less, and the tested cameras are fine. That is still only one M6 TTL, one M7, and one CLE. As far as we know, Leica no longer repairs the electronics of the M6 TTL.

@@ -2,15 +2,16 @@
 'use strict';
 (() => {
   const $ = id => document.getElementById(id), GREY = '#a3a6b0', WHITE = '#fff', RED = '#ff3a2a';
-  const MODES = ['M6', 'CLE', 'M', 'Multi', 'TTL'], ISO = 400, GUIDE = 10.5;                      // GUIDE as in src/build.py
+  const MODES = ['M6', 'M7', 'CLE', 'M', 'Multi', 'TTL'], ISO = 400, GUIDE = 10.5;                      // GUIDE as in src/build.py
   const SAY = {
     M6: 'For the Leica M6 TTL. The wheel sets compensation; the distances are how far the flash reaches.',
+    M7: 'For the Leica M7 (Manual or AUTO). The wheel sets compensation; the distances are how far the flash reaches.',
     CLE: 'For the Minolta CLE, with its shutter dial at A. Nothing to set.',
     M: 'You set the power. The distances are the right ones for each aperture.',
     Multi: 'Several pops in one picture, as Godox made it.',
     TTL: 'For digital cameras. On a film camera it gives only a tiny pop.' };
   const FIRED = {
-    M6: 'Enough light on the film: the camera switched the flash off.', CLE: 'Enough light on the film: the camera switched the flash off.',
+    M6: 'Enough light on the film: the camera switched the flash off.', M7: 'Enough light on the film: the camera switched the flash off.', CLE: 'Enough light on the film: the camera switched the flash off.',
     M: 'The flash gave exactly the power you set.', Multi: 'Five pops in one second on the real flash. Only one here.', TTL: 'A tiny pop.' };
   let mode = 'M6', comp = 0, power = 9;                              // comp in thirds of a stop; power in thirds under full
   const t = (x, y, s, size, fill = WHITE, weight = 600, at = 'middle') => `<text x="${x}" y="${y}" font-size="${size}" font-weight="${weight}" fill="${fill}" text-anchor="${at}">${s}</text>`;
@@ -24,12 +25,13 @@
   const thirds = n => n ? (n > 0 ? '+' : '\u2212') + Math.floor(Math.abs(n) / 3) + '.' + '037'[Math.abs(n) % 3] : '0';
 
   function draw() {
-    let s = t(12, 21, mode, 22, mode === 'M6' ? RED : WHITE, 600, 'start') + r(279, 6, 26, 16, 'none', 4, `stroke="${WHITE}" stroke-width="1.6"`) + [0, 1, 2].map(i => r(283 + 7 * i, 9.5, 5, 9, WHITE, 1)).join('') + r(306.5, 11, 2, 6, WHITE, 1) + r(10, 102, 300, 62, '#212830', 8);
-    if (mode === 'M6' || mode === 'M') s += t(270, 21, 'ISO ' + ISO, 18, WHITE, 600, 'end');
-    if (mode === 'M6' || mode === 'TTL') s += t(160, 67, thirds(comp), 50) + scale(18, 90 + 10 * comp, '\u22123', '+3');
+    const leica = mode === 'M6' || mode === 'M7';
+    let s = t(12, 21, mode, 22, leica ? RED : WHITE, 600, 'start') + r(279, 6, 26, 16, 'none', 4, `stroke="${WHITE}" stroke-width="1.6"`) + [0, 1, 2].map(i => r(283 + 7 * i, 9.5, 5, 9, WHITE, 1)).join('') + r(306.5, 11, 2, 6, WHITE, 1) + r(10, 102, 300, 62, '#212830', 8);
+    if (leica || mode === 'M') s += t(270, 21, 'ISO ' + ISO, 18, WHITE, 600, 'end');
+    if (leica || mode === 'TTL') s += t(160, 67, thirds(comp), 50) + scale(18, 90 + 10 * comp, '\u22123', '+3');
     if (mode === 'M' || mode === 'Multi') { const whole = Math.ceil(power / 3), rest = whole * 3 - power, big = '1/' + 2 ** whole;
       s += t(160, 67, big, 50) + (rest ? t(160 + big.length * 13.5 + 5, 67, '+' + ['', '0.3', '0.7'][rest], 22, WHITE, 600, 'start') : '') + scale(21, (21 - power) * 180 / 21, '1/128', '1/1'); }
-    if (mode === 'M6') s += reach(comp / 3);
+    if (leica) s += reach(comp / 3);
     if (mode === 'M') s += reach(power / 3);
     if (mode === 'CLE') s += t(160, 82, 'TTL', 50) + t(160, 139, 'Camera dial at A', 20, GREY, 400);
     if (mode === 'Multi') s += columns([['5', '', 'TIMES'], ['5', '', 'HZ']]);

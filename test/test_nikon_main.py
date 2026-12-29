@@ -20,17 +20,17 @@ def move(m):
     except KeyError: LEFT.add(a); return m[0]
 def moved(name): return re.sub(r"0x((?:20|08)[0-9A-Fa-f]{6})(?![0-9A-Fa-f])", move, open(os.path.join(HERE, name), encoding="utf8").read())
 def look_source():
-    emu = moved("flash_emu.py").replace("from patched import L as bl", "from patched import N as bl").replace("iT30ProL_V1.01", "iT30ProN_V1.02").replace("english-L.page", "english-N.page"); emu = emu.replace("os.path.abspath(__file__)", repr(os.path.join(HERE, "flash_emu.py")))
+    emu = moved("flash_emu.py").replace("from patched import L as bl", "from patched import N as bl").replace("iT30ProL_V1.01", "iT30ProN_V1.02").replace("english-L.page", "english-N.page").replace("HAS_M7=True", "HAS_M7=False"); emu = emu.replace("os.path.abspath(__file__)", repr(os.path.join(HERE, "flash_emu.py")))
     for old, new in (("down=bool(left) or st['hold']; ", "down=bool(left) or st['hold']; st['up']=st.get('up',0)+(not down); "),      # keep the simulated finger until the firmware has really read it as lifted, twice
                      ("s.run(400); s.u.hook_del(k)", "s.run(5000,lambda:st.get('up',0)>=2); s.run(60); s.u.hook_del(k)")): assert emu.count(old) == 1, old; emu = emu.replace(old, new)
-    t = moved("test_look.py").replace("os.path.abspath(__file__)", repr(os.path.join(HERE, "test_look.py"))); old = "b.wheel(2); g=until(b,lambda:b.t(14)==godox(b))"; assert t.count(old) == 1; t = t.replace(old, "b.wheel(2); b.run(600); g=until(b,lambda:b.t(14)==godox(b))")   # two clicks are two steps: look after the second
+    t = moved("test_look.py").replace("os.path.abspath(__file__)", repr(os.path.join(HERE, "test_look.py"))).replace("HAS_M7=True", "HAS_M7=False")
     assert not LEFT, sorted(map(hex, LEFT)); return emu, t
 def emu():
     m = types.ModuleType("flash_emu"); exec(compile(look_source()[0], "flash_emu (Nikon)", "exec"), m.__dict__); sys.modules["flash_emu"] = m; return m
 def main():
     kind, parts = sys.argv[1], sys.argv[2:]
     if kind == "look":
-        L = re.search(r"^PARTS=(.*)$", look_source()[1], re.M)[1]; every = eval(L)
+        L = re.search(r"^PARTS=(.*)$", look_source()[1], re.M)[1]; every = eval(L, {"HAS_M7": False})
     else: every = ["burst", "limit", "edge", "heat", "gpt"]
     if len(parts) == 1 and os.environ.get("NIKON_ONE"):
         if kind == "look": emu(); t = look_source()[1]; sys.argv = ["test_look.py", parts[0]]; exec(compile(t, "test_look (Nikon)", "exec"), {"__name__": "__main__", "__file__": ""})

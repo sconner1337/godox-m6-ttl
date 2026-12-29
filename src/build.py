@@ -31,9 +31,9 @@ H = bytes.fromhex
 
 MODELS = {
     "L": dict(name="iT30ProL_V1.01", system="Leica", version="V1.01", status="tested on a real flash", zip="Godox_iT30proL_V1.01.zip",
-              payload="5416349f9c021cfd34833ce89ef22ef5", built="e7dc4fcb6d730fc43aa6017fea7dd5f8"),
+              payload="5416349f9c021cfd34833ce89ef22ef5", built="0291f5e957390b8331f542f74e2a695b"),
     "N": dict(name="iT30ProN_V1.02", system="Nikon", version="V1.02", status="UNTESTED: emulator only", zip="Godox_Firmware_iT30ProN_V1.02.zip",
-              payload="49cc7b6b45efb861ce917281617c7944", built="3e3230395792ba8c5b6fc22d6a74d324"),
+              payload="49cc7b6b45efb861ce917281617c7944", built="e03dbca4a18b77e126b1828af2fe9e02"),
 }
 
 md5 = lambda b: hashlib.md5(b).hexdigest()
@@ -64,27 +64,23 @@ def source(name, letter):
     if letter == "L": return t
     t = re.sub(r"0x(?:20|08)[0-9A-Fa-f]{6}(?![0-9A-Fa-f])", lambda m: "0x%08X" % to(int(m[0], 16)), t)
     if name == "main.s": return t + open(os.path.join(HERE, "nikon", "main_n.s"), encoding="utf8").read()
-    for old, new in (   # Nikon version only: a finger that went down in the panel stays Godox's until it is lifted, also when MENU shuts the panel meanwhile
-            ("{ own->held = data[0x0E] != 0; data[0x0E] = 0; }", "{ if (own->held == 2 && data[0x0E]) return; own->held = data[0x0E] != 0; data[0x0E] = 0; }"),
-            ("if (!data[0x0E]) own->held = 0; data[0x0E] = 0; }", "if (!data[0x0E]) own->held = 0; data[0x0E] = 0; }\n    else own->held = data[0x0E] ? 2 : 0;")):
-        assert t.count(old) == 1, old; t = t.replace(old, new)
     return t
 
 def aux_leica(a):       # hot-shoe chip, Leica version: (chip, address, stock bytes, new bytes, why)
     call = lambda at, old, new, why: ("aux", at, bl(at, old), bl(at, a[new]), why)
     return [
-        ("aux", 0x08002754, H("082b"), H("0e2b"), "pulse decoder: 'answer' = counts 14-27 (stock 14-21; the M6 TTL gives 22)"),
+        ("aux", 0x08002754, H("082b"), H("0e2b"), "pulse decoder: 'answer' = counts 14-27 (stock 14-21; M6 TTL gives 22, M7 gives 19)"),
         ("aux", 0x08002738, H("ff29"), H("3029"), "pulse decoder: give up after 48 counts"),
         ("aux", 0x080027C0, H("1738"), H("1c38"), "pulse decoder: 'camera sends' from count 28"),
         ("aux", 0x080027C2, H("1328"), H("0e28"), "pulse decoder: 'camera sends' = counts 28-42"),
         ("aux", 0x080027A2, H("5a210470"), bl(0x080027A2, a["first"]), "first reply byte from the reply buffer, not always 5A"),
-        ("aux", 0x080029D6, H("0078e406"), bl(0x080029D6, a["path"]), "M6 TTL: the plain 'X fires the flash' path"),
+        ("aux", 0x080029D6, H("0078e406"), bl(0x080029D6, a["path"]), "M6 TTL / M7: the plain 'X fires the flash' path"),
         ("aux", 0x08002A6C, H("154803f04ffa"), bl(0x08002A6C, a["stop"]) + H("c046"), "watch CLOCK for the stop during the burst"),
         ("aux", 0x08005E1C, H("214b0022"), bl(0x08005E1C, a["b0"]), "status for the main chip: film flag, film speed"),
         call(0x08004F52, 0x080055F8, "boot", "after a restart always send the true status once"),
         call(0x0800514E, 0x080055F8, "mark", "never swallow a change of the film flag"),
         call(0x0800519E, 0x080055F8, "mark", "the same, no digital camera"),
-        ("aux", 0x08005FB8, H("28785a26"), bl(0x08005FB8, a["reply"]), "the reply: 30 60/40 comp 14 00 00 for the M6 TTL"),
+        ("aux", 0x08005FB8, H("28785a26"), bl(0x08005FB8, a["reply"]), "the reply: 30 60/40 comp 14 00 00 for the M6 TTL and M7"),
         ("aux", 0x08005FBC, H("154d"), H("70bd"), "leave the reply builder"),
     ]
 
@@ -101,7 +97,7 @@ def aux_nikon(a):       # hot-shoe chip, Nikon version
         call(0x0800645A, 0x08004F90, "link", "no talk with the main chip while the M6 is about to speak"),
     ]
 
-def main_chip(m, t):    # main chip, both versions; t() gives the address in the version being built
+def main_chip(m, t, has_m7=True):    # main chip, both versions; t() gives the address in the version being built
     call = lambda at, old, new, why: ("main", t(at), bl(t(at), t(old)), bl(t(at), m[new]), why)
     return [
         ("main", t(0x0800F7DA), H("21f00801"), bl(t(0x0800F7DA), m["prep"]), "r4 = 0 = nothing burnt"),
@@ -111,7 +107,7 @@ def main_chip(m, t):    # main chip, both versions; t() gives the address in the
         ("main", t(0x0800F81A), H("6420") + bl(t(0x0800F81C), t(0x080279FC)), H("2046") + bl(t(0x0800F81C), m["heat"]), "count the heat"),
         call(0x0802D6DC, 0x0801093C, "tick", "count the lock after a film burst down"),
         ("main", t(0x0800DAD8), H("10b52148"), bw(t(0x0800DAD8), m["gate"]), "no 'ready' while locked"),
-        ("main", t(0x0800EFD8), H("00f0f800"), bl(t(0x0800EFD8), m["cycle"]), "mode button: TTL > M6 > CLE > M > Multi"),
+        ("main", t(0x0800EFD8), H("00f0f800"), bl(t(0x0800EFD8), m["cycle"]), "mode button: TTL > M6 > M7 > CLE > M > Multi" if has_m7 else "mode button: TTL > M6 > CLE > M > Multi"),
         call(0x0802C054, 0x0803B3AC, "button", "the name on the mode button"),
         ("main", t(0x08044A0A), H("18bf"), H("00bf"), "run the screen hook in Multi too"),
         call(0x08044A0C, 0x0800E8B8, "screen", "our screens"),
@@ -143,13 +139,13 @@ def build(letter, say=print):
         w("c.ld", "SECTIONS { .text : { *(.text .text.*) *(.rodata .rodata.*) } .data : { *(.data*) } .bss : { *(.bss*) *(COMMON) } /DISCARD/ : { *(.comment) *(.note*) *(.ARM.*) } }")
         run("as", os.path.join(HERE, *(("leica", "shoe.s") if letter == "L" else ("nikon", "shoe_n.s"))), "-o", o("shoe.o")); run("as", o("main.s"), "-o", o("main.o"))
         run("gcc", "-mcpu=cortex-m4", "-mthumb", "-mfloat-abi=soft", "-Os", "-ffreestanding", "-fno-builtin", "-fno-unwind-tables", "-fno-asynchronous-unwind-tables", "-fno-jump-tables",
-            "-fno-tree-loop-distribute-patterns", "-Wall", "-Wextra", "-Werror", f"-DGUIDE={GUIDE}", f"-DGUIDE_WIDE={GUIDE_WIDE}", "-I", d, "-c", o("look.c"), "-o", o("look.o"))
+            "-fno-tree-loop-distribute-patterns", "-Wall", "-Wextra", "-Werror", f"-DGUIDE={GUIDE}", f"-DGUIDE_WIDE={GUIDE_WIDE}", f"-DHAS_M7={1 if letter == 'L' else 0}", "-I", d, "-c", o("look.c"), "-o", o("look.o"))
         ax, a = link(o("shoe.o"), AUX_CODE, d); cc, c = link(o("look.o"), c_at, d, ("-T", o("c.ld")))
         mn, m = link(o("main.o"), MAIN_CODE, d, [f"--defsym={k}=0x{c[k] | 1:x}" for k in HOOKS])
     assert c_at + len(cc) <= MAIN_CODE and MAIN_CODE + len(mn) <= FREE_END and AUX_CODE + len(ax) <= AUX_RUN + 0x8000, "too big"
     P = (aux_leica(a) if letter == "L" else aux_nikon(a)) + [("aux", AUX_CODE, b"\xff" * len(ax), ax, "new code, hot-shoe chip")]
     if letter == "N": P.append(("main", 0x0801C2DA, H("8df806908df80790"), bl(0x0801C2DA, m["pick"]) + H("aff30080"), "tell the hot-shoe chip which mode is picked, and the compensation"))
-    P += main_chip(m, to if letter == "N" else lambda x: x)
+    P += main_chip(m, to if letter == "N" else lambda x: x, has_m7=(letter == "L"))
     P += [("main", FONT_AT, b"\xff" * len(fonts), fonts, "fonts (Blinker, OFL)"), ("main", c_at, b"\xff" * len(cc), cc, "screen code"), ("main", MAIN_CODE, b"\xff" * len(mn), mn, "new code, main chip")]
     img = bytearray(image); changes = []
     for chip, at, old, new, why in P:
