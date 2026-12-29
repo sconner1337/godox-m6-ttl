@@ -321,3 +321,130 @@ down:
 1:  ldr r2, =c_wheel
     bx r2
 .ltorg
+
+@ ---- standby LED: smooth ~2 s gamma-corrected breathe on PC11 every 8 s (replacing stock's 1 s brief flash at 0x08021244)
+@ On entry from 0x08021244 (via B.W): running on 16 MHz HSI after STOP wake, cpsid i active, SysTick stopped.
+@ Live caller registers that must be preserved: r4=0, r5=standby state ([r5,#0]=wake flag, [r5,#14]=standby sec counter),
+@ r6=0xAAAA (IWDG key), r7=IWDG handle ptr ([r7]=IWDG->KR), r8, r9, sl=GPIOC->ODR, fp.
+.global standby_led
+.thumb_func
+standby_led:
+    ldrh r0, [r5, #14]          @ standby second counter (just incremented on this RTC wake)
+    and r1, r0, #7
+    cmp r1, #6                  @ 6 x 1 s STOP + ~2.1 s breathe = 8 s cycle (advances counter by +2 after breathe)
+    bne 9f                      @ silent wake: back to STOP immediately
+    push {r4, r8, r9, fp}
+    ldr r3, =0x40013C00         @ EXTI base (kept in r3 across breathe loop for <1 us wake polling)
+    ldr r4, =0xE000E010         @ SysTick (stopped in STOP mode; save CTRL & LOAD)
+    ldr r8, [r4, #0]
+    ldr r9, [r4, #4]
+    movs r0, #0
+    str r0, [r4, #0]
+    movs fp, #0                 @ frame = 0..2047 (2048 * 1.024 ms = 2.097 s)
+1:  ldr r0, [r3, #0]            @ EXTI->IMR
+    ldr r1, [r3, #0x14]         @ EXTI->PR
+    ands r0, r0, r1
+    lsls r0, r0, #16            @ GPIO wake lines 0..15 only (ignore RTC line 17)
+    bne 7f
+    tst fp, #0xff
+    bne 2f
+    ldr r0, [r7, #0]            @ feed IWDG every 256 frames (~262 ms)
+    str r6, [r0, #0]
+2:  mov r0, fp                  @ symmetric triangle t in 0..511
+    movw r1, #2047
+    cmp r0, #1024
+    it hs
+    subhs r0, r1, r0
+    lsrs r0, r0, #1             @ t in 0..511
+    movw r1, #1536              @ h = (t * t * (1536 - 2*t)) >> 18  (Hermite smoothstep, 0..511)
+    sub r1, r1, r0, lsl #1
+    mul r0, r0, r0
+    mul r0, r1, r0
+    lsrs r0, r0, #18
+    mul r0, r0, r0              @ duty = (h * h) >> 8  (gamma ~2.0, 0..1020 out of 1024)
+    lsrs r0, r0, #8
+    lsls r2, r0, #4             @ on_ticks = duty * 16 (0..16320 ticks at 16 MHz HSI = 0..1020 us)
+    cbz r2, 4f                  @ duty == 0: keep PC11 off for full 16384 ticks
+    ldrh r0, [sl, #0]           @ PC11 ON (green button LED)
+    orr r0, r0, #0x800
+    strh r0, [sl, #0]
+    subs r1, r2, #1             @ SysTick counts LOAD+1 cycles
+    movs r0, #0
+    str r1, [r4, #4]
+    str r0, [r4, #8]            @ clear VAL & COUNTFLAG
+    movs r0, #5
+    str r0, [r4, #0]            @ ENABLE | CLKSOURCE (TICKINT=0)
+3:  ldr r0, [r3, #0]            @ poll EXTI continuously (<1 us latency for short PA5/PC13/PC4 pulses)
+    ldr r1, [r3, #0x14]
+    ands r0, r0, r1
+    lsls r0, r0, #16
+    bne 7f
+    ldr r0, [r4, #0]
+    tst r0, #0x10000
+    beq 3b
+    movs r0, #0
+    str r0, [r4, #0]
+4:  ldrh r0, [sl, #0]           @ PC11 OFF
+    bic r0, r0, #0x800
+    strh r0, [sl, #0]
+    rsb r2, r2, #16384          @ off_ticks = 16384 - on_ticks (64..16384)
+    subs r1, r2, #1
+    movs r0, #0
+    str r1, [r4, #4]
+    str r0, [r4, #8]
+    movs r0, #5
+    str r0, [r4, #0]
+5:  ldr r0, [r3, #0]
+    ldr r1, [r3, #0x14]
+    ands r0, r0, r1
+    lsls r0, r0, #16
+    bne 7f
+    ldr r0, [r4, #0]
+    tst r0, #0x10000
+    beq 5b
+    movs r0, #0
+    str r0, [r4, #0]
+    add fp, fp, #1
+    cmp fp, #2048
+    blo 1b
+    ldr r0, [r3, #0]            @ final EXTI check after frame 2047 (no blind spot before re-entering STOP)
+    ldr r1, [r3, #0x14]
+    ands r0, r0, r1
+    lsls r0, r0, #16
+    bne 7f
+    ldr r0, [r7, #0]            @ breathe complete: feed IWDG, restore SysTick, advance standby counter by +2 s
+    str r6, [r0, #0]
+    str r9, [r4, #4]
+    movs r0, #0
+    str r0, [r4, #8]
+    str r8, [r4, #0]
+    ldrh r0, [r5, #14]
+    adds r0, r0, #2
+    strh r0, [r5, #14]
+    pop {r4, r8, r9, fp}
+9:  ldr r0, =0x080210b3         @ back to STOP loop
+    bx r0
+7:  ldrh r0, [sl, #0]           @ wake event pending mid-breathe: turn PC11 off immediately
+    bic r0, r0, #0x800
+    strh r0, [sl, #0]
+    movs r0, #0
+    str r0, [r4, #0]
+    str r9, [r4, #4]
+    str r0, [r4, #8]
+    str r8, [r4, #0]
+    ldr r0, [r7, #0]
+    str r6, [r0, #0]
+    pop {r4, r8, r9, fp}
+    cpsie i                     @ service pending EXTI ISR (clears EXTI->PR; PA5/PC13/PC4 glitches set [r5,#0]=1)
+    dsb
+    isb
+    nop
+    nop
+    cpsid i
+    ldrb r0, [r5, #0]
+    cbz r0, 8f                  @ real wake -> jump to stock wake-up path
+    strb r4, [r5, #0]           @ spurious PA5/PC13/PC4 glitch -> clear flag (r4==0) and return to STOP
+    b 9b
+8:  ldr r0, =0x08021113         @ full wake-up path
+    bx r0
+.ltorg

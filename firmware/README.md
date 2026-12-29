@@ -14,9 +14,9 @@ To install, follow [docs/install.md](../docs/install.md).
 | File | MD5 |
 |---|---|
 | Godox's `iT30ProL_V1.01.bin` | `0141cb729796a76ea624df3811ebfba8` |
-| `iT30ProL_V1.01_film-ttl.bin` | `79328539a7dcd59f948b05cd7e1fea84` |
+| `iT30ProL_V1.01_film-ttl.bin` | `414c733e06a7a3084274b06d0cdd7d30` |
 | Godox's `iT30ProN_V1.02.bin` | `eddf47c2294b5cb00e3f3f53aaca42cf` |
-| `iT30ProN_V1.02_film-ttl.bin` | `7ee8a5534e05a2310d8e927b1c91f082` |
+| `iT30ProN_V1.02_film-ttl.bin` | `be66179be63b8b6d0701ed86e899c3c7` |
 
 The page and `tools/patch.py` give you a file only when it has exactly this checksum.
 

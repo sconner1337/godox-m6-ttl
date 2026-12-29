@@ -31,7 +31,7 @@ pip install unicorn pillow capstone
 python test/run.py
 ```
 
-They run the finished firmware in an emulator: 511 checks, several minutes, all processor cores busy. Give names to run only some: `python test/run.py L-firing N-shoe`.
+They run the finished firmware in an emulator: 535 checks, several minutes, all processor cores busy. Give names to run only some: `python test/run.py L-firing N-shoe`.
 
 | Name | Checks | What |
 |---|---|---|
@@ -39,6 +39,7 @@ They run the finished firmware in an emulator: 511 checks, several minutes, all 
 | L-cle | 51 | CLE mode |
 | L-screen | 107 | screens, wheel, touch, menus, settings, heap |
 | N-firing, N-shoe, N-screen | 41, 71, 92 | the Nikon version: burst and heat, hot-shoe chip, screens, heap |
+| standby | 24 | 8-second breathing standby LED, SysTick/IWDG safety, EXTI wake abort (L & N) |
 
 The emulator can't show light, noise, voltages or timing at the real shoe.
 

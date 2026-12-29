@@ -41,7 +41,7 @@ Checksums of all files: [firmware/README.md](../firmware/README.md).
 
 **Hot-shoe chip** ([`src/leica/shoe.s`](../src/leica/shoe.s)): wider pulse windows; recognises M6 TTL (`B4 = 0x24` → flag `0xA5`) and Leica M7 (`B4 = 0x25` Manual / `0x15` AUTO → flag `0xA7`); answers `30 60 comp 14 00 00` to both; watches CLOCK during a burst.
 
-**Main chip** ([`src/shared/main.s`](../src/shared/main.s)): burns until the stop or the limit when the picked mode (`M6`, `M7`, or `CLE`) matches the hot-shoe chip's film flag (`0xA5`, `0xA7`, or `0xC1`); counts heat; locks until recharged.
+**Main chip** ([`src/shared/main.s`](../src/shared/main.s)): burns until the stop or the limit when the picked mode (`M6`, `M7`, or `CLE`) matches the hot-shoe chip's film flag (`0xA5`, `0xA7`, or `0xC1`); counts heat; locks until recharged; replaces stock's 1-second standby LED flash on PC11 with a smooth ~2 s gamma-corrected software-PWM breathe every 8 seconds (polling EXTI wake lines continuously for <1 µs wake latency).
 
 **Screens** ([`src/shared/look.c`](../src/shared/look.c)): drawn over Godox's own screen, which keeps running underneath. Adds `M7` to the Leica mode cycle (`TTL > M6 > M7 > CLE > M > Multi`), persisted in the settings record spare byte (`1 = M6`, `2 = CLE`, `3 = M7`).
 

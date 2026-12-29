@@ -42,6 +42,7 @@ You install it over USB with Godox's own update program. You don't have to open 
 - The distances are based on the flash's measured power, not on Godox's figure, which is too high. They change by themselves when you flip in the wide panel.
 - New, simpler screens.
 - Touch is off while you shoot, so your forehead can't change the settings.
+- Calm standby indicator: instead of flashing every second in standby, the green button LED gently breathes (~2 s fade in/out) every 8 seconds, waking instantly on any button, dial, or camera half-press.
 - Godox's own TTL, manual, Multi and wireless modes are still there.
 - You can go back to Godox's firmware at any time.
 

@@ -31,9 +31,9 @@ H = bytes.fromhex
 
 MODELS = {
     "L": dict(name="iT30ProL_V1.01", system="Leica", version="V1.01", status="tested on a real flash", zip="Godox_iT30proL_V1.01.zip",
-              payload="5416349f9c021cfd34833ce89ef22ef5", built="0291f5e957390b8331f542f74e2a695b"),
+              payload="5416349f9c021cfd34833ce89ef22ef5", built="3fbf1db3ef46016226a44724f73fcccc"),
     "N": dict(name="iT30ProN_V1.02", system="Nikon", version="V1.02", status="UNTESTED: emulator only", zip="Godox_Firmware_iT30ProN_V1.02.zip",
-              payload="49cc7b6b45efb861ce917281617c7944", built="e03dbca4a18b77e126b1828af2fe9e02"),
+              payload="49cc7b6b45efb861ce917281617c7944", built="a88b76f378e07803ed63bc0e9e6531a1"),
 }
 
 md5 = lambda b: hashlib.md5(b).hexdigest()
@@ -119,6 +119,7 @@ def main_chip(m, t, has_m7=True):    # main chip, both versions; t() gives the a
         ("main", t(0x08040B80), (t(0x0804F848) | 1).to_bytes(4, "little"), (m["touch"] | 1).to_bytes(4, "little"), "the finger: ours after stock"),
         call(0x0800DD2A, 0x08014A84, "up", "the wheel, one way"),
         call(0x0800DD34, 0x0800E0AC, "down", "the wheel, the other"),
+        ("main", t(0x08021244), H("baf80000"), bw(t(0x08021244), m["standby_led"]), "standby LED: smooth ~2 s breathe every 8 s"),
     ]
 
 def stock_file(letter):

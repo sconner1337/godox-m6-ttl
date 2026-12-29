@@ -117,7 +117,7 @@ You do **not** need film loaded and do **not** need to fire the shutter—just *
 
 ## Step 3: Flash and test the Leica M7 film-TTL firmware (Verified working)
 
-With the M7 readings above (`B4 = 0x25` Manual / `0x15` `AUTO`, standard Leica ISO encoding, `RX = 12` bytes, `PS = 19` / `PL = 35` counts), the film-TTL firmware (`out/iT30ProL_V1.01_film-ttl.bin`, published MD5 `79328539a7dcd59f948b05cd7e1fea84`) has been built with a dedicated **`M7`** mode (`TTL > M6 > M7 > CLE > M > Multi`) and **verified working on a real Leica M7 + Godox iT30Pro L**.
+With the M7 readings above (`B4 = 0x25` Manual / `0x15` `AUTO`, standard Leica ISO encoding, `RX = 12` bytes, `PS = 19` / `PL = 35` counts), the film-TTL firmware (`out/iT30ProL_V1.01_film-ttl.bin`, published MD5 `414c733e06a7a3084274b06d0cdd7d30`) has been built with a dedicated **`M7`** mode (`TTL > M6 > M7 > CLE > M > Multi`) and **verified working on a real Leica M7 + Godox iT30Pro L**.
 
 1. **Rebuild (optional) and flash `out/iT30ProL_V1.01_film-ttl.bin`:**
    ```bash
