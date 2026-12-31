@@ -90,7 +90,7 @@ You don't need any of this to use the flash.
 ## Help wanted
 
 - Have an **iT30Pro N** and an M6 TTL or CLE? [Try the Nikon version](docs/nikon-version.md).
-- Have a **Leica M7**? Try `M7` mode (including `B` / Bulb mode, which has not been captured yet) and share your results.
+- Have a **Leica M7**? Try `M7` mode (including quench firing in `B` / Bulb mode—protocol handshake is confirmed at `B4 = 0x25`, byte 8 = `0x01`, firing quench in `B` not yet tested) and share your results.
 
 [Open an issue](https://github.com/sdierauf/godox-m7-m6-ttl/issues) and tell me how it went.
 

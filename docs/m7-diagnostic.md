@@ -105,7 +105,7 @@ You do **not** need film loaded and do **not** need to fire the shutter—just *
 | 3 | **`AUTO`** (Aperture Priority), **ISO 400** | `00 20 00 15 02` | `80 00 DA 80 13` | `15` | `20/400` | `12` | `19 / 35 / 19` | `26` |
 | 4 | Manual **1/50** (⚡), **ISO 100** | `00 18 00 25 02` | `80 00 DA BE 11` | `25` | `18/100` | `12` | `19 / 35 / 19` | `157` |
 | 5 | **`AUTO`**, **ISO 100** | *(not needed — `15` & `18/100` already verified)* | | | | | | |
-| 6 | Optional: **`B`** and/or **1/60** *(plus **1/30**)* | *(not captured yet)* | | | | | | |
+| 6 | **`B`** (Bulb), **ISO 400** | `00 20 00 25 02` | `80 00 01 80 11` | `25` | `20/400` | `12` | `19 / 35 / 19` | `193` |
 
 ### Step 2 troubleshooting
 - **`M7 DIAG` screen isn't showing:** Press the physical **MENU** button and make sure the bottom-right tile is **TTL** (not M or Multi) and Wireless is off.
@@ -137,7 +137,7 @@ With the M7 readings above (`B4 = 0x25` Manual / `0x15` `AUTO`, standard Leica I
      2. Hold a white wall or sheet of paper ~0.5–1 m in front of the lens and fire a shot (with empty camera or back closed): the flash should give a **short, quiet pop** and recycle almost immediately.
      3. Put the **lens cap on** (no light reaches the film plane) and fire again: the flash should give a **much brighter, louder full-power burst** and take noticeably longer to recycle (~1–1.5 s).
    - **Compensation check:** Turn the wheel to `-2.0` vs `+2.0` at ~1 m on a wall; `-2.0` should be visibly dimmer / shorter than `+2.0`.
-   - **Note on `B` (Bulb):** `B` was not captured during diagnostics; if the M7 sends a different byte 4 on `B`, `M7` will turn grey and fail safe to stock's 26 µs pop.
+   - **Note on `B` (Bulb):** Captured diagnostics confirm `B` sends `B4 = 0x25` (same as Manual, with shutter byte 8 = `0x01`), so `M7` mode already recognizes the M7 on `B` and talks film TTL; live quench firing in `B` has not been tested yet.
 
 ---
 

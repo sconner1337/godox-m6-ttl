@@ -32,7 +32,7 @@ Works the same way as **M6**, in both **Manual** (`1/50` or slower) and **`AUTO`
 3. Pick an aperture. The four numbers are how far the flash reaches. Anything closer is fine.
 4. Wait for the lightning bolt in the viewfinder, and shoot.
 
-Turn the **wheel** for compensation, from −3 to +3 stops. After a shot, ignore the bolt (as on the M6 TTL, the flash leaves the exposure-OK bit unset). Note: `B` (Bulb) has not been captured during diagnostics; if the M7 sends a different camera-mode byte on `B`, `M7` stays grey and fails safe to Godox's 26 µs pop.
+Turn the **wheel** for compensation, from −3 to +3 stops. After a shot, ignore the bolt (as on the M6 TTL, the flash leaves the exposure-OK bit unset). Note: `B` (Bulb) sends the same camera-mode byte (`0x25`) as Manual (with shutter byte `0x01`), so `M7` turns red and talks film TTL on `B`; live quench firing in `B` has not been tested yet.
 
 ## CLE: for the Minolta CLE
 
