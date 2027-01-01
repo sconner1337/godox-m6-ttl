@@ -5,7 +5,7 @@
 
 > **Nobody has ever run this on a real flash.** It has only passed tests in an emulator. It could misfire, or damage your flash or camera.
 
-**What it is:** for people who own the Nikon version of the flash (iT30Pro N, Godox firmware V1.02) and want to use it on a Leica M6 TTL or Minolta CLE. It has the same modes and screens as the Leica version.
+**What it is:** for people who own the Nikon version of the flash (iT30Pro N, Godox firmware V1.02) and want to use it on a Leica M6 TTL or Minolta CLE. It has the same M6 TTL and CLE modes and screens as the Leica version (Leica M7 mode is currently only on the Leica version).
 
 **What it isn't:** film TTL for Nikon cameras. It doesn't add TTL or D-TTL for older Nikons.
 
@@ -26,4 +26,4 @@ If the camera's stop signal doesn't reach the flash, CLE mode gives full power o
 2. [Install it](install.md) and do the first checks there, in order.
 3. The deciding test: a near white wall at f/4, then the same with the lens cap on. The first flash must be clearly weaker. If both are full power, don't use it.
 
-Then please [tell me](https://github.com/sconner1337/godox-m6-ttl/issues) how it went, good or bad.
+Then please [tell me](https://github.com/sdierauf/godox-m7-m6-ttl/issues) how it went, good or bad.

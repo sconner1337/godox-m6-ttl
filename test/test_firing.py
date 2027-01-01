@@ -1,6 +1,6 @@
 """Emulation tests of the firing path, Leica version (Unicorn, no hardware). Without an argument the parts run side by side; test_firing.py PART runs one. Time is estimated from the instruction count, so it is good to about 30 %."""
 import os, sys, io, contextlib
-PARTS = ("chip", "burst", "limit", "edge", "heat", "status", "both", "gpt")
+PARTS = ("chip", "burst", "limit", "edge", "heat", "status", "both", "m7", "gpt")
 if len(sys.argv) < 2:
     import subprocess
     ps = [subprocess.Popen([sys.executable, os.path.abspath(__file__), x], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) for x in PARTS]
@@ -65,14 +65,14 @@ class Chip:
 # ---------- hot-shoe chip
 def delay(k): return lambda s: setattr(s, "t", s.t + s.u.reg_read(R) * k)
 def reply(img, mode, cam, ready):
-    c = Chip(img, "aux"); c.b(0x20000106, mode); c.b(0x20000307, cam); c.b(0x20000113, ready); c.b(0x20000232, 1); c.run(0x08005F30)
+    c = Chip(img, "aux"); c.u.mem_write(0x2000026D, b"\xaa" * 8); c.b(0x20000106, mode); c.b(0x20000307, cam); c.b(0x20000113, ready); c.b(0x20000232, 1); c.run(0x08005F30)
     return bytes(c.u.mem_read(0x2000026D, 8)).hex(" "), c.clean, c.b(0x2000021C), [l for l in c.log if l[1] in ("ERROR", "UNMAPPED")]
 if part('chip'):
     print("Reply bytes (hot-shoe chip)")
-    r = reply(NEW, 0, 0x24, 1); ok(r[0][:17] == "30 60 00 14 00 00" and r[1] and not r[3], "M6 TTL, flash TTL, charged: " + r[0])
-    r = reply(NEW, 0, 0x24, 0); ok(r[0][:17] == "30 40 00 14 00 00" and r[1], "M6 TTL, flash TTL, charging: " + r[0])
-    r = reply(NEW, 1, 0x24, 1); ok(r[0][:17] == "1a e0 00 1e 40 81" and r[1], "M6 TTL, flash M, charged: " + r[0])
-    same = all(reply(NEW, m, c, y)[:3] == reply(STOCK, m, c, y)[:3] for m in (0, 1, 2) for c in (0, 0x2E, 0x14, 0xFF) for y in (0, 1))
+    r = reply(NEW, 0, 0x24, 1); ok(r[0] == "30 60 00 14 00 00 00 00" and r[1] and not r[3], "M6 TTL, flash TTL, charged: " + r[0])
+    r = reply(NEW, 0, 0x24, 0); ok(r[0] == "30 40 00 14 00 00 00 00" and r[1], "M6 TTL, flash TTL, charging: " + r[0])
+    r = reply(NEW, 1, 0x24, 1); ok(r[0] == "1a e0 00 1e 40 81 00 20" and r[1], "M6 TTL, flash M, charged: " + r[0])
+    same = all(reply(NEW, m, c, y)[:3] == reply(STOCK, m, c, y)[:3] for m in (0, 1, 2) for c in (0, 0x05, 0x2E, 0x14, 0x35, 0xFF) for y in (0, 1))
     ok(same, "any other camera, all modes: identical to stock (" + reply(STOCK, 0, 0x2E, 1)[0] + ")")
 
 if part('chip'):
@@ -181,7 +181,7 @@ def pulse(img, us):
     c = Chip(img, "aux"); c.u.mem_write(0x20000348, (0x40013000).to_bytes(4, "little")); c.sub[0x08003CC0] = lambda s: None; c.sub[0x08005ED0] = lambda s: setattr(s, "t", s.t + s.u.reg_read(R) * 0.94)
     c.rd = {0x48000010: lambda s: 2 if s.t < us else 0}; c.run(0x08002718); return {0xC0: "answer", 0x80: "listen"}.get(c.b(0x20000279), "ignored"), c.t
 if part('status'):
-    P = {us: pulse(NEW, us)[0] for us in (30, 100, 160, 300, 7000)}; ok(P == {30: "ignored", 100: "answer", 160: "listen", 300: "ignored", 7000: "ignored"}, f"pulse lengths in us: {P}"); ok(pulse(NEW, 7000)[1] < 260, f"a long green pulse blocks the chip for {pulse(NEW, 7000)[1]:.0f} us (stock {pulse(STOCK, 7000)[1]:.0f})")
+    P = {us: pulse(NEW, us)[0] for us in (30, 85, 100, 158, 160, 300, 7000)}; ok(P == {30: "ignored", 85: "answer", 100: "answer", 158: "listen", 160: "listen", 300: "ignored", 7000: "ignored"}, f"pulse lengths in us: {P}"); ok(pulse(NEW, 7000)[1] < 260, f"a long green pulse blocks the chip for {pulse(NEW, 7000)[1]:.0f} us (stock {pulse(STOCK, 7000)[1]:.0f})")
 
 if part('both'):
     print("Both chips together: X falls at 0, green rises at the given time")
@@ -194,6 +194,98 @@ if part('both'):
     for g in (0, 40): on, off, m, h = both(NEW, g); ok(on is None and m.clean, f"green {g}: enough light before the flash starts, tube stays dark")
     for g in (75, 88, 95): on, off, m, h = both(NEW, g); ok(on is None or (m.clean and 0 <= off - g < 5), f"green {g} (just as the tube starts): " + ("tube stays dark" if on is None else f"{off - on:.1f} us"))
     on, off, m, h = both(NEW, None, cam=0x2E); so = both(STOCK, None, cam=0x2E); ok(abs((off - on) - (so[1] - so[0])) < 1 and not h, f"TTL mode on a camera that is no M6 TTL: {off - on:.1f} us, stock {so[1] - so[0]:.1f}")
+if part('m7'):
+    print("Leica M7 (0x25 Manual, 0x15 AUTO, 12-byte messages, M7FLAG 0xA7)")
+    for cam, label in ((0x25, "M7 Manual"), (0x15, "M7 AUTO")):
+        r = reply(NEW, 0, cam, 1); ok(r[0] == "30 60 00 14 00 00 00 00" and r[1] and not r[3], f"{label}, flash TTL, charged: {r[0]}")
+        r = reply(NEW, 0, cam, 0); ok(r[0] == "30 40 00 14 00 00 00 00" and r[1], f"{label}, flash TTL, charging: {r[0]}")
+        r = reply(NEW, 1, cam, 1); ok(r[0] == "1a e0 00 1e 40 81 00 20" and r[1], f"{label}, flash M, charged: {r[0]}")
+        r = reply(NEW, 1, cam, 0); ok(r[0] == "1a c0 00 1e 40 81 00 20" and r[1], f"{label}, flash M, charging: {r[0]}")
+        r = reply(NEW, 2, cam, 1); ok(r[0] == "1a e0 00 1e 40 81 00 20" and r[1], f"{label}, flash Multi, charged: {r[0]}")
+        def comp_m7(v, cam=cam):
+            c = Chip(NEW, "aux"); c.b(0x20000307, cam); c.b(0x20000113, 1); c.b(0x2000010F, v & 255); c.run(0x08005F30); return c.b(0x2000026F) if c.clean else None
+        want = {v: (0x20 | v if v > 0 else -v) for v in range(-18, 19, 2)}; got = {v: comp_m7(v) for v in want}
+        ok(got == want and comp_m7(40) == 0, f"{label}: compensation -3..+3 in thirds -> byte 3")
+    # Back-to-back 12-byte M7 packets separated by stock SPI byte-gap timeout (0x0800497A)
+    c = Chip(NEW, "aux"); c.b(0x20000318, 0xEE); c.sub[0x080039F0] = lambda s: None
+    for a in (0x08002E9A, 0x0800431C, 0x08003C08, 0x08004C58): c.sub[a] = lambda s: None
+    for label, hx, want_b4, want_iso in (
+        ("Manual 1/50 ISO 400", "00200025008000DAAF110000", 0x25, 0x20),
+        ("Manual 1/125 ISO 400", "0020002502800060B8110000", 0x25, 0x20),
+        ("AUTO ISO 400", "00200015028000DA80130000", 0x15, 0x20),
+        ("Manual 1/50 ISO 100", "00180025028000DABE110000", 0x25, 0x18),
+    ):
+        c.b(0x20000279, 0x80); W = bytes.fromhex(hx)
+        for w in W:
+            c.u.mem_write(0x40013008, (3).to_bytes(4, "little")); c.rd = {0x4001300C: lambda s, w=w: w}; c.u.mem_write(0x20000348, (0x40013000).to_bytes(4, "little")); c.run(0x08004558)
+        rxcnt = c.b(0x20000277); got = bytes(c.u.mem_read(0x20000304, 12))
+        # Run 10 ticks of stock's SPI gap timeout path (0x0800497A with r4=RCC, r6=0x1000, r7=0x20000276)
+        for _ in range(10):
+            sp = 0x2001EFE8; c.u.mem_write(sp, b"".join(x.to_bytes(4, "little") for x in (0, 0x40021000, 0, 0x1000, 0x20000276, 0x08001001)))
+            c.u.reg_write(UC_ARM_REG_SP, sp); c.u.reg_write(UC_ARM_REG_LR, 0x08001001)
+            c.u.reg_write(UC_ARM_REG_R4, 0x40021000); c.u.reg_write(UC_ARM_REG_R6, 0x1000); c.u.reg_write(UC_ARM_REG_R7, 0x20000276)
+            c.u.emu_start(0x0800497A | 1, 0x08001000, count=20000)
+        ok(rxcnt == 12 and c.b(0x20000277) == 0 and c.b(0x20000279) == 0 and got == W and got[3] == want_b4 and got[1] == want_iso and c.b(0x20000115) == 0 and c.b(0x20000318) == 0xEE,
+           f"12-byte M7 RX + timeout reset ({label}): {got.hex(' ')}")
+    for cam, label in ((0x25, "M7 Manual"), (0x15, "M7 AUTO")):
+        for g in (45, 130, 245, 1215, 2700):
+            lo, hi, c = shot(NEW, 0, cam, g); ok(lo is not None and hi is not None and 0 <= hi - g < 5 and c.clean and 5000 < c.t < 7000 and any(n == "PR" and v == 2 for _, n, v in c.log), f"{label} shot green {g}: released {hi - g:+.2f} us")
+        lo, hi, c = shot(NEW, 0, cam, None); ok(3150 < hi - lo < 4900 and c.clean, f"{label} shot no stop: {hi - lo:.0f} us")
+        lo, hi, c = shot(NEW, 0, cam, 200, r115=1); ok(hi is not None and 0 <= hi - 200 < 5, f"{label} shot with r115=1")
+        lo, hi, c = shot(NEW, 0, cam, 900, blip=300); ok(0 <= hi - 900 < 5, f"{label} 2 us spike ignored")
+        lo, hi, c = shot(NEW, 0, cam, 0); ok(hi - lo < 8 and c.clean, f"{label} green already high")
+        for m in (1, 2):
+            A, B = shot(STOCK, m, cam, 300), shot(NEW, m, cam, 300); ok(A[0] and abs(A[1] - B[1]) < 3 and B[2].clean, f"{label} mode {m}: stock timing")
+    c = Chip(NEW, "aux"); fl = 0; iso_s = 0; trace = []
+    for what, mode, cam, iso, chg in (
+        ("unknown", 0, 0, 0, 0),
+        ("M7 M ISO400", 0, 0x25, 0x20, 0),
+        ("M7 AUTO ISO400", 0, 0x15, 0x20, 0),
+        ("M7 ISO100+chg", 0, 0x15, 0x18, 1),
+        ("next", 0, 0x15, 0x18, 0),
+        ("to M", 1, 0x15, 0x18, 1),
+        ("next", 1, 0x15, 0x18, 0),
+        ("to TTL", 0, 0x25, 0x18, 1),
+        ("next", 0, 0x25, 0x18, 0),
+        ("M6+chg", 0, 0x24, 0x20, 1),
+        ("next", 0, 0x24, 0x20, 0),
+        ("other", 0, 0x2E, 0x20, 0),
+    ):
+        c.b(0x20000305, iso); sent, good = status(c, mode, cam, chg)
+        if sent: fl, iso_s = sent[0x17], sent[0x16]
+        trace.append((what, fl, iso_s, good))
+    ok([x[1] for x in trace] == [0xC1, 0xA7, 0xA7, 0xA7, 0xA7, 0xA7, 0, 0, 0xA7, 0xA7, 0xA5, 0] and trace[4][2] == 0x18 and trace[6][2] == 0x18 and all(x[3] for x in trace),
+       "M7 status & ISO timeline: " + ", ".join(f"{w}:{f:02X}/{i:02X}" for w, f, i, _ in trace))
+    ok(talk(NEW, 0, 0x25) == (0, True) and talk(NEW, 0, 0x15) == (0, True), "'digital camera talking' bit off for M7 Manual and AUTO")
+    r = restart(NEW, 0xA7); ok(r[0] != 0xA7 and r[1] and r[2], f"hot-shoe restart clears old M7 flag ({r[0]:02X})")
+    # Full two-chip firing with M7WORD picked
+    os.environ['M6MODE'] = '0x374D5F4E'
+    for cam, label in ((0x25, "M7 Manual"), (0x15, "M7 AUTO")):
+        for g in (129, 155, 245, 1215, None):
+            on, off, m, h = both(NEW, g, cam=cam)
+            ok(on and m.clean and (0 <= off - g < 5 if g else 2950 < off - on < 3050), f"both chips {label} green {g}: on {on:.1f}, off {off:.1f}, heat {h}")
+        for g in (0, 40):
+            on, off, m, h = both(NEW, g, cam=cam); ok(on is None and m.clean, f"both chips {label} early stop {g}: tube stays dark")
+    on, off, c = fire(NEW, 1e9, film=0xA7, wide=1); ok(480 < off - on < 500 and c.clean, f"M7 wide panel full burst: {off - on:.1f} us")
+    on, off, c = fire(NEW, 1e9, film=0xA7, fn=0x08010448, heat_real=True); on2, _, c = fire(NEW, 1e9, film=0xA7, fn=0x08010448, heat_real=True, c=c, again=True)
+    ok(on is not None and on2 is None and c.b(0x200005CC) == 0, "M7 60 ms capacitor lock blocks immediate second trigger")
+    c = Chip(NEW, "main"); shots = 0; err = []
+    while shots < 80 and c.b(0x200005CE) == 0: c.u.mem_write(0x2001FA00, bytes(4)); fire(NEW, 1e9, film=0xA7, heat_real=True, c=c); shots += 1; err += [l for l in c.log if l[1] in ("ERROR", "UNMAPPED")]
+    ok(c.b(0x200005CE) == 1 and not err, f"M7 overheat lock closes after {shots} full bursts")
+    # Strict cross-camera & safety isolation
+    so = both(STOCK, None, cam=0x2E); base = so[1] - so[0]
+    for cam, label in ((0x24, "M6 TTL"), (0x00, "silent/CLE"), (0x2E, "digital")):
+        on, off, m, h = both(NEW, None, cam=cam); ok(on and abs((off - on) - base) < 1 and not h and m.clean, f"M7 picked on {label}: safe stock pop {off - on:.1f} us")
+    for wl in (1, 2, 3, 4):
+        c = Chip(NEW, "main"); c.b(0x200003D8, wl); on, off, c = fire(NEW, 1e9, film=0xA7, c=c); ok(on is None or off - on < 28, f"M7 picked, wireless {wl}: no film burst")
+    for t, fn, kw in (("TEST button", 0x0800F7D4, dict(shoe=0)), ("radio/sync", 0x080105F4, {})):
+        A, B = fire(STOCK, 1200, film=0xA7, fn=fn, **kw), fire(NEW, 1200, film=0xA7, fn=fn, **kw)
+        ok(A[0] and B[0] and abs((B[1] - B[0]) - (A[1] - A[0])) < 1.5 and B[2].clean, f"M7 picked, {t}: stock pop {B[1] - B[0]:.1f} us")
+    for word, wname in (("0x364D5F4E", "M6 picked"), ("0x0", "plain TTL")):
+        os.environ['M6MODE'] = word
+        for cam in (0x25, 0x15):
+            on, off, m, h = both(NEW, None, cam=cam); ok(on and abs((off - on) - base) < 1 and not h and m.clean, f"{wname} on M7 ({cam:02X}): safe stock pop {off - on:.1f} us")
+    os.environ['M6MODE'] = '0x364D5F4E'
 if part('gpt'):
     print("GPT's findings (gpt-4-patchreview.md)")
     on, off, c = fire(NEW, 1e9, slow=1, note=0); ok(2950 < off - on < 3000 and c.clean, f"1 clock still 56 MHz but stock's note already says 168: {off - on:.0f} us")

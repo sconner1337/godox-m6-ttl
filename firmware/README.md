@@ -14,13 +14,13 @@ To install, follow [docs/install.md](../docs/install.md).
 | File | MD5 |
 |---|---|
 | Godox's `iT30ProL_V1.01.bin` | `0141cb729796a76ea624df3811ebfba8` |
-| `iT30ProL_V1.01_film-ttl.bin` | `db438aa6f080fead7de34c62eee0cc27` |
+| `iT30ProL_V1.01_film-ttl.bin` | `414c733e06a7a3084274b06d0cdd7d30` |
 | Godox's `iT30ProN_V1.02.bin` | `eddf47c2294b5cb00e3f3f53aaca42cf` |
-| `iT30ProN_V1.02_film-ttl.bin` | `7347927f4050f569560ec3bcd08a13b4` |
+| `iT30ProN_V1.02_film-ttl.bin` | `be66179be63b8b6d0701ed86e899c3c7` |
 
 The page and `tools/patch.py` give you a file only when it has exactly this checksum.
 
-The L version with this checksum is the one on my flash. The TTL measurements were made with an earlier build that showed longer distances; everything that fires, stops and charges is the same in both, byte for byte.
+The L version with this checksum adds Leica M7 support (`M7` mode) on top of M6 TTL and Minolta CLE, and has been verified on a real Leica M7 + Godox iT30Pro L. The original M6 TTL measurements were made with an earlier build; everything that fires, stops and charges uses the same burst and safety architecture.
 
 ## `stock/`
 

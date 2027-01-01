@@ -1,7 +1,7 @@
 [Home](../README.md) · [Install](install.md) · [Use](using-it.md) · [Safety](safety.md)
 <br>Dive deeper: **Protocol** · [Measurements](measurements.md) · [CLE](minolta-cle.md) · [Nikon](nikon-version.md) · [Firmware](firmware-internals.md) · [USB](update-protocol.md) · [Build](building.md)
 
-# The Leica M6 TTL's hot-shoe protocol
+# The Leica M6 TTL and M7 hot-shoe protocol
 
 This is how the camera and the flash communicate. I couldn't find it written down anywhere, so I recorded it from my own M6 TTL and worked it out. The tools were a logic analyser, a voltage recorder and a small computer that pretends to be the flash.
 
@@ -162,9 +162,27 @@ The least a flash has to do:
 
 [`hardware/xiao/main.py`](../hardware/xiao/main.py) does step 2 on a small RP2040 board.
 
+## Leica M7 differences (measured on a real M7)
+
+Captured directly on an iT30Pro L running the [read-only M7 diagnostic firmware](m7-diagnostic.md):
+
+| Property | Leica M6 TTL | Leica M7 |
+|---|---|---|
+| Header pulse ("answer") | ~22 counts (~100 µs) | **19 counts** (~86 µs) |
+| Header pulse ("camera sends") | ~35 counts (~160 µs) | **35 counts** (~160 µs) |
+| Camera → flash length | 10 bytes | **12 bytes** (first 10 follow the same layout) |
+| Byte 2 (ISO) | `18` = ISO 100, `20` = ISO 400 (+4/stop) | **Same** (`18` = ISO 100, `20` = ISO 400) |
+| Byte 4 (mode + camera ID) | `24` (Manual + M6 TTL ID `4`) | **`25`** (Manual and `B` Bulb + M7 ID `5`) / **`15`** (`AUTO` Aperture Priority + M7 ID `5`) |
+| Byte 6 | `00` | **`80`** |
+| Byte 8 (shutter speed) | `DA` at 1/50, `60` at 1/125 | **Same** (`DA` at 1/50 and `AUTO`, `60` at 1/125); **`01`** at `B` (Bulb) |
+| Byte 10 | `11` or `19` | `11` (Manual), `13` (`AUTO`) |
+| Flash → camera TTL reply | `30 60/40 comp 14 00 00` | **Same** (`30 60/40 comp 14 00 00`) |
+| TTL stop (quench) | CLOCK driven high (~3 V) | **Same** (verified on a real M7) |
+
 ## Not known
 
-- Bytes 5, 6 and 10 of the camera.
+- Bytes 5, 6 and 10 of the camera (and bytes 11–12 on the M7).
+- Whether the Leica M7 asserts the CLOCK TTL stop pulse during a `B` (Bulb) exposure (handshake captured: `B4 = 25`, byte 8 = `01`; firing quench in `B` not yet tested).
 - Modes 0 and 2 with a real flash.
-- Whether the Leica M7 and R8/R9 behave the same.
-- How other M6 TTL bodies compare. This is one camera.
+- Whether the Leica R8/R9 behave the same.
+- How other M6 TTL and M7 bodies compare.

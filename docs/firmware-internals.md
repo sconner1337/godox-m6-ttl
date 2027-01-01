@@ -26,7 +26,7 @@ Between the chips:
 
 Two reasons, both in the hot-shoe chip:
 
-1. **It rarely answers.** It times the camera's header pulse with a counter: 14 to 21 = "answer", 23 to 42 = "the camera sends". The M6 TTL's 100 µs pulse mostly counts **22**, which is neither. So it answers about 5 % of the time.
+1. **It rarely answers the M6 TTL (and sends the wrong reply to both M6 TTL and M7).** It times the camera's header pulse with a counter: 14 to 21 = "answer", 23 to 42 = "the camera sends". The M6 TTL's 100 µs pulse mostly counts **22**, which is neither, so it answers about 5 % of the time. The Leica M7's answer pulse counts **19** (inside stock's window) and its send pulse counts **35**, so stock already hears the M7—but still fails for reason 2.
 2. **It says the wrong thing.** Its fixed answer `5A E0 00 1E 40 81` means digital TTL with high-speed sync. A 1998 camera doesn't open its stop line for that. And if a stop did come, the program would not look for it.
 
 ## What I changed
@@ -39,11 +39,11 @@ python tools/patch.py Godox_iT30proL_V1.01.zip --list
 
 Checksums of all files: [firmware/README.md](../firmware/README.md).
 
-**Hot-shoe chip** ([`src/leica/shoe.s`](../src/leica/shoe.s)): wider pulse windows; answers `30 60 comp 14 00 00` to an M6 TTL; watches CLOCK during a burst.
+**Hot-shoe chip** ([`src/leica/shoe.s`](../src/leica/shoe.s)): wider pulse windows; recognises M6 TTL (`B4 = 0x24` → flag `0xA5`) and Leica M7 (`B4 = 0x25` Manual / `0x15` AUTO → flag `0xA7`); answers `30 60 comp 14 00 00` to both; watches CLOCK during a burst.
 
-**Main chip** ([`src/shared/main.s`](../src/shared/main.s)): burns until the stop or the limit; counts heat; locks until recharged.
+**Main chip** ([`src/shared/main.s`](../src/shared/main.s)): burns until the stop or the limit when the picked mode (`M6`, `M7`, or `CLE`) matches the hot-shoe chip's film flag (`0xA5`, `0xA7`, or `0xC1`); counts heat; locks until recharged; replaces stock's 1-second standby LED flash on PC11 with a smooth ~2 s gamma-corrected software-PWM breathe every 8 seconds (polling EXTI wake lines continuously for <1 µs wake latency).
 
-**Screens** ([`src/shared/look.c`](../src/shared/look.c)): drawn over Godox's own screen, which keeps running underneath.
+**Screens** ([`src/shared/look.c`](../src/shared/look.c)): drawn over Godox's own screen, which keeps running underneath. Adds `M7` to the Leica mode cycle (`TTL > M6 > M7 > CLE > M > Multi`), persisted in the settings record spare byte (`1 = M6`, `2 = CLE`, `3 = M7`).
 
 ## One shot, step by step
 
@@ -54,16 +54,16 @@ Checksums of all files: [firmware/README.md](../firmware/README.md).
 5. It lets the burn line go high, and the main chip switches the tube off. About 3 µs after the camera's stop, in the emulator.
 6. No stop: the main chip ends the burst after 2.99 ms (0.495 ms with the wide panel).
 
-In M6 mode, if the stop is already there before the tube lights, the tube stays dark. In CLE mode the stop line is ignored until about 0.12 ms after X, so the tube always lights.
+In M6 and M7 mode, if the stop is already there before the tube lights, the tube stays dark. In CLE mode the stop line is ignored until about 0.12 ms after X, so the tube always lights.
 
 ## Safety limits in the code
 
 A long burst happens only when **all** of these are true. Otherwise you get Godox's own 26 µs pop.
 
-- You picked M6 or CLE on the flash.
+- You picked M6, M7 or CLE on the flash.
 - Wireless is off.
 - The shot came through the shoe contact, not from TEST, radio or the sync socket.
-- The hot-shoe chip reports the camera that belongs to the mode: an M6 TTL, or a silent one for the CLE.
+- The hot-shoe chip reports the camera that belongs to the mode: an M6 TTL (`0xA5`), a Leica M7 (`0xA7`), or a silent camera (`0xC1`) for the CLE.
 
 And after a burst:
 

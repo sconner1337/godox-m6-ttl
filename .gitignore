@@ -8,3 +8,6 @@ __pycache__/
 venv/
 flash.log
 .DS_Store
+m7 diags/
+*.HEIC
+*.heic

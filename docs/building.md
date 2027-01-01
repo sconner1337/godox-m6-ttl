@@ -27,18 +27,19 @@ The result goes to `out/`. The script says whether it is the published build, by
 ## Tests
 
 ```bash
-pip install unicorn pillow
+pip install unicorn pillow capstone
 python test/run.py
 ```
 
-They run the finished firmware in an emulator: 413 checks, several minutes, all processor cores busy. Give names to run only some: `python test/run.py L-firing N-shoe`.
+They run the finished firmware in an emulator: 535 checks, several minutes, all processor cores busy. Give names to run only some: `python test/run.py L-firing N-shoe`.
 
 | Name | Checks | What |
 |---|---|---|
-| L-firing | 78 | burst, stop, limits, heat, lock, both chips together |
-| L-cle | 43 | CLE mode |
-| L-screen | 90 | screens, wheel, touch, menus, settings |
-| N-firing, N-shoe, N-screen | 41, 71, 90 | the Nikon version: burst and heat, hot-shoe chip, screens |
+| L-firing | 149 | burst, stop, limits, heat, lock, both chips together (M6 TTL & M7) |
+| L-cle | 51 | CLE mode |
+| L-screen | 107 | screens, wheel, touch, menus, settings, heap |
+| N-firing, N-shoe, N-screen | 41, 71, 92 | the Nikon version: burst and heat, hot-shoe chip, screens, heap |
+| standby | 24 | 8-second breathing standby LED, SysTick/IWDG safety, EXTI wake abort (L & N) |
 
 The emulator can't show light, noise, voltages or timing at the real shoe.
 

@@ -4,7 +4,7 @@ HERE=os.path.dirname(os.path.abspath(__file__)); R=os.path.dirname(os.path.dirna
 keep=sys.argv; sys.argv=sys.argv[:1]; sys.path[:0]=[HERE]
 import boot,model as build; from patched import L as bl
 from unicorn import *; from unicorn.arm_const import *
-sys.argv=keep; H,_=build.header('iT30ProL_V1.01'); PAGE=open(os.path.join(HERE,'english-L.page'),'rb').read(); OWN=0x2001FC00; MODE,COMP,POWER=0x20000584,0x200005AB,0x20000590; M6,CLE=0x364D5F4E,0x454C435F
+sys.argv=keep; H,_=build.header('iT30ProL_V1.01'); PAGE=open(os.path.join(HERE,'english-L.page'),'rb').read(); OWN=0x2001FC00; MODE,COMP,POWER=0x20000584,0x200005AB,0x20000590; M6,M7,CLE=0x364D5F4E,0x374D5F4E,0x454C435F; HAS_M7=True
 with contextlib.redirect_stdout(io.StringIO()): STOCK,NEW,_,SA,SM=bl.build()
 class Flash(boot.Booted):
     def __init__(s,img,page=PAGE,junk=None):
@@ -21,6 +21,7 @@ class Flash(boot.Booted):
         s.start(mode); s.run(600)
         if picked:
             s.menu(); s.mode()
+            if HAS_M7 and picked in (M7,CLE): s.again(); s.mode()
             if picked==CLE: s.again(); s.mode()
             s.menu(); s.run(500)
         return s
@@ -39,7 +40,7 @@ class Flash(boot.Booted):
     def shut(s): return s.xy(s.w(0x2000123C))[3]<0
     def state(s): return dict(comp=s.peek(COMP),power=s.peek(POWER),mode=s.peek(MODE),times=s.peek(0x2000056E),hz=s.peek(0x2000056F),sel=s.peek(0x200005A5)%5//3,mpower=s.peek(0x2000059C),picked=s.w(OWN),screen=s.peek(H['A_SCREEN_NO']),wireless=s.peek(0x200003D8),shut=s.shut())
     def slots(s): p=bytes(s.page()); return [p[i:i+80] for i in range(0,2000,80) if p[i]==0x5A]
-    def picked(s): return {M6:'M6',CLE:'CLE'}.get(s.w(OWN),'-')
+    def picked(s): return {M6:'M6',M7:'M7',CLE:'CLE'}.get(s.w(OWN),'-')
 def until(b,good,ticks=3000):                                      # the emulator redraws far slower than the flash: wait for the picture, then see that it stays
     for _ in range(ticks//60):
         if good(): break
